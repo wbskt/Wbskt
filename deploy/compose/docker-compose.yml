@@ -237,7 +237,7 @@ services:
       Billing__Dodo__ApiKey: ${DODO_PAYMENTS_API_KEY:-}
       Billing__Dodo__WebhookSecret: ${DODO_PAYMENTS_WEBHOOK_KEY:-}
       Billing__Dodo__Environment: ${DODO_PAYMENTS_ENVIRONMENT:-test_mode}
-      Billing__Payments__ReturnUrl: ${CONSOLE_ORIGIN}
+      Billing__Payments__ReturnUrl: ${CONSOLE_ORIGIN}/billing
       Billing__Payments__Plans__Maker__Monthly: ${DODO_PRODUCT_MAKER_MONTHLY:-}
       Billing__Payments__Plans__Maker__Yearly: ${DODO_PRODUCT_MAKER_YEARLY:-}
       Billing__Payments__Plans__Pro__Monthly: ${DODO_PRODUCT_PRO_MONTHLY:-}
