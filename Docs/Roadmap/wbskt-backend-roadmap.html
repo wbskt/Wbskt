@@ -341,6 +341,11 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "work": {
+  "1125": {
+   "state": "progress",
+   "why": "Checkout, the billing portal and billing emails sent people to the console's root, so the page that waits for a new plan never showed. ReturnUrl now points at /billing (PR #1126, open). Payments themselves stay off on dev until the DODO_* keys and the webhook are set on the VM; the console now says so instead of 'Try again' (Console#267). The same PR pins Microsoft.Bcl.Cryptography past a new high advisory that failed every image scan (#1127), and stops Dodo's checkout-session, customer and abandoned-checkout events raising the set-aside alert on every checkout (#1128).",
+   "prs": [1126]
+  },
   "998": {
    "state": "progress",
    "why": "All eight items are in PR #1073, waiting for a go-ahead because it changes how prod deploys: docs-only pushes deploy nothing, one E2E stack action, nightly issues that close themselves, the admin host watched, .env read rather than run, the admin reader login exercised on every PR, and an alert when alerts cannot be delivered. The admin's exporter is Wbskt.Admin#21.",
@@ -646,6 +651,9 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "issues": [
+  {"n":1128,"t":"Every Dodo checkout raises the set-aside alert with informational webhooks","s":"o","m":"M2","p":167,"a":["auth"],"pr":"P2","sz":"S"},
+  {"n":1127,"t":"Pin Microsoft.Bcl.Cryptography past GHSA-jhxf-6qff-p2jg","s":"o","m":"M2","p":null,"a":["ops"],"pr":"P1","sz":"S"},
+  {"n":1125,"t":"Checkout and billing emails return to the console's home page, not its billing page","s":"o","m":"M2","p":167,"a":["auth","ops"],"pr":"P2","sz":"S"},
   {"n":1099,"t":"Traffic time index, client key-set paging and ETags if traces show the need","s":"o","m":"Post","p":1096,"a":["management"],"pr":"P3"},
   {"n":1098,"t":"Management: cache closed message hours, members and run stats with HybridCache","s":"o","m":"M2","p":1096,"a":["management"],"pr":"P2","sz":"M"},
   {"n":1097,"t":"Time SQL in traces so slow requests show their queries","s":"c","m":"M2","p":1096,"a":["ops"],"pr":"P2","sz":"S","x":"2026-11-20"},
