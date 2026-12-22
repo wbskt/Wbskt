@@ -155,8 +155,12 @@ public sealed record PaymentLine(string ProductId, int Quantity);
 /// </summary>
 public sealed record ProviderIdList(IReadOnlyCollection<string> Ids, bool Complete);
 
-/// <summary>A verified webhook: its id (for idempotency), its type, and what it names.</summary>
-public sealed record ProviderWebhook(string EventId, string Type, string? SubscriptionId, string? PaymentId);
+/// <summary>
+/// A verified webhook: its id (for idempotency), its type, and what it names. <c>Informational</c> marks
+/// an event that says nothing about what a tenant paid for (a checkout session, a customer, an abandoned
+/// checkout), which is recorded and otherwise left alone.
+/// </summary>
+public sealed record ProviderWebhook(string EventId, string Type, string? SubscriptionId, string? PaymentId, bool Informational = false);
 
 /// <summary>
 /// A product as the provider prices it: the amount in the currency's main unit (before tax), the currency,

@@ -21,6 +21,8 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    private static readonly string[] BillingEventPrefixes = ["payment.", "subscription.", "refund.", "dispute."];
+
     public string Name => ProviderName;
 
     public bool IsConfigured => options.Value is { ApiKey: not null, WebhookSecret: not null };
@@ -230,7 +232,7 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
             JsonElement root = document.RootElement;
             string type = root.TryGetProperty("type", out JsonElement t) && t.ValueKind == JsonValueKind.String ? t.GetString()! : "";
             JsonElement data = root.TryGetProperty("data", out JsonElement d) && d.ValueKind == JsonValueKind.Object ? d : default;
-            return new ProviderWebhook(id, type, ReadString(data, "subscription_id"), ReadString(data, "payment_id"));
+            return new ProviderWebhook(id, type, ReadString(data, "subscription_id"), ReadString(data, "payment_id"), IsInformational(type));
         }
         catch (JsonException)
         {
@@ -238,6 +240,13 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
             return new ProviderWebhook(id, "", null, null);
         }
     }
+
+    // Only payment, subscription, refund and dispute events change what a tenant has. Dodo also sends
+    // checkout_session.*, customer.* and abandoned_checkout.* around every checkout; the abandoned one names
+    // a payment that was never made, so syncing it would only set it aside and raise the alert for nothing.
+    // An empty type (a body that is not JSON) is not informational: it is unexpected and stays visible.
+    private static bool IsInformational(string type) =>
+        type.Length > 0 && !BillingEventPrefixes.Any(prefix => type.StartsWith(prefix, StringComparison.Ordinal));
 
     private static string? ReadString(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } s

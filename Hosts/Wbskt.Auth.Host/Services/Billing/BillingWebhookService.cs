@@ -43,6 +43,14 @@ internal sealed class BillingWebhookService(
             return Result.Success();
         }
 
+        // Kept for the record and counted apart, so the set-aside alert stays about payments.
+        if (webhook.Informational)
+        {
+            metrics.RecordBillingWebhook(webhook.Type, "ignored");
+            await billing.CompleteWebhookAsync(delivery.Id, processed: true, null, ct);
+            return Result.Success();
+        }
+
         BillingSyncResult result;
         try
         {
