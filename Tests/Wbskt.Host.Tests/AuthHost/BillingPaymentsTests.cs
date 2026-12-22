@@ -735,6 +735,48 @@ public sealed class BillingPaymentsTests
         _billing.Verify(b => b.CompleteWebhookAsync(5, true, It.Is<string>(r => r.Contains("pay_9")), It.IsAny<CancellationToken>()));
     }
 
+    /// <summary>
+    /// Dodo sends checkout-session, customer and abandoned-checkout events around every checkout. They
+    /// change nothing a tenant has, so they are recorded without a sync and stay out of the set-aside alert.
+    /// </summary>
+    [Fact]
+    public async Task An_informational_webhook_is_recorded_without_a_sync_and_counted_as_ignored()
+    {
+        Delivered(new ProviderWebhook("evt_1", "abandoned_checkout.detected", null, "pay_never", Informational: true), processedAt: null);
+        var metrics = new AuthMetrics();
+        var outcomes = new List<string>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, l) =>
+        {
+            if (ReferenceEquals(instrument, metrics.BillingWebhooks))
+            {
+                l.EnableMeasurementEvents(instrument);
+            }
+        };
+        listener.SetMeasurementEventCallback<long>((_, _, tags, _) =>
+        {
+            foreach (var tag in tags)
+            {
+                if (tag.Key == "outcome")
+                {
+                    lock (outcomes)
+                    {
+                        outcomes.Add((string)tag.Value!);
+                    }
+                }
+            }
+        });
+        listener.Start();
+
+        var result = await new BillingWebhookService(_gateway.Object, _billing.Object, Sync(), metrics, NullLogger<BillingWebhookService>.Instance)
+            .ReceiveAsync("dodo", new Dictionary<string, string>(), "{}", CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["ignored"], outcomes);
+        _gateway.Verify(g => g.FindPaymentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _billing.Verify(b => b.CompleteWebhookAsync(5, true, null, It.IsAny<CancellationToken>()));
+    }
+
     // ----- Checkout ----------------------------------------------------------------------------------
 
     [Theory]
@@ -1328,6 +1370,30 @@ public sealed class BillingPaymentsTests
         Assert.Equal(new ProviderWebhook("evt_1", "payment.succeeded", "sub_1", "pay_1"), gateway.ReadWebhook(headers, body));
         Assert.Null(gateway.ReadWebhook(headers, body.Replace("pay_1", "pay_2")));
         Assert.Null(gateway.ReadWebhook(new Dictionary<string, string>(headers) { ["webhook-id"] = "evt_2" }, body));
+    }
+
+    [Theory]
+    [InlineData("payment.succeeded", false)]
+    [InlineData("subscription.active", false)]
+    [InlineData("refund.succeeded", false)]
+    [InlineData("dispute.opened", false)]
+    [InlineData("checkout_session.created", true)]
+    [InlineData("customer.updated", true)]
+    [InlineData("abandoned_checkout.detected", true)]
+    public void A_dodo_webhook_is_informational_unless_it_can_change_what_a_tenant_has(string type, bool informational)
+    {
+        string body = $$$"""{"type":"{{{type}}}","data":{"payment_id":"pay_1"}}""";
+        string timestamp = Now.ToUnixTimeSeconds().ToString();
+        var headers = new Dictionary<string, string>
+        {
+            ["webhook-id"] = "evt_1",
+            ["webhook-timestamp"] = timestamp,
+            ["webhook-signature"] = StandardWebhookSignature.Sign(Secret, "evt_1", timestamp, body)
+        };
+
+        ProviderWebhook? webhook = Dodo(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK))).ReadWebhook(headers, body);
+
+        Assert.Equal(informational, webhook?.Informational);
     }
 
     [Fact]

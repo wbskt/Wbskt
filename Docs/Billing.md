@@ -583,7 +583,8 @@ exists, nothing is deleted: 503 `BILLING_SUBSCRIPTION_NOT_CANCELLED`, and the ca
   plan's limits. The amounts are before tax. A plan or pack the catalogue has no price for is neither
   offered nor sold.
 - Webhook outcomes are counted (`wbskt_auth_billing_webhooks_total{type,outcome}`: `done`, `set_aside`,
-  `failed`, `signature_invalid`, and `signature_missing` for a request with no signature at all, such as
+  `ignored` for an event that changes nothing a tenant has (`checkout_session.*`, `customer.*`,
+  `abandoned_checkout.*`), `failed`, `signature_invalid`, and `signature_missing` for a request with no signature at all, such as
   a scanner). `BillingWebhooksSetAside` fires on any webhook set aside in an hour (a
   payment that may have reached no tenant), `BillingWebhooksFailing` on more than five failures in an
   hour, and `BillingWebhookSignaturesRefused` (critical) on more than two signatures that do not
