@@ -9,6 +9,9 @@ namespace Wbskt.Auth.Models;
 /// </summary>
 /// <param name="PaymentId">The provider's id for the payment, which names its invoice.</param>
 /// <param name="Kind">What it paid for: a plan's subscription (a first payment, a renewal or an upgrade's difference) or a credit pack.</param>
+/// <param name="PeriodStart">For a subscription, the start of the period it paid for; null when the provider names none.</param>
+/// <param name="PeriodEnd">For a subscription, the end of that period.</param>
+/// <param name="Credits">For a credit pack, how many credits it bought; null for a subscription, or a pack not recorded yet.</param>
 public sealed record BillingInvoiceResponse(
     string PaymentId,
     DateTimeOffset CreatedAt,
@@ -16,7 +19,10 @@ public sealed record BillingInvoiceResponse(
     string Currency,
     BillingInvoiceStatus Status,
     BillingInvoiceKind Kind,
-    bool HasPdf);
+    bool HasPdf,
+    DateTimeOffset? PeriodStart = null,
+    DateTimeOffset? PeriodEnd = null,
+    decimal? Credits = null);
 
 /// <summary>Where a payment stands with the provider.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<BillingInvoiceStatus>))]

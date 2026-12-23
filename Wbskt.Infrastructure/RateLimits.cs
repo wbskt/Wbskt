@@ -31,6 +31,27 @@ public static class RateLimits
     }
 
     /// <summary>
+    /// A fixed window per value of the route parameter <paramref name="routeValue"/> (a tenant or a
+    /// workspace), read from <c>RateLimiting:{section}:PermitLimit</c> and <c>:WindowMinutes</c> (one
+    /// minute by default), for a cost that belongs to the resource rather than to whoever calls.
+    /// </summary>
+    public static RateLimiterOptions AddPerRouteValuePolicy(this RateLimiterOptions options, IConfiguration configuration, string policy, string section, string routeValue, int defaultPermitLimit)
+    {
+        int permitLimit = configuration.GetValue($"RateLimiting:{section}:PermitLimit", defaultPermitLimit);
+        var window = TimeSpan.FromMinutes(configuration.GetValue($"RateLimiting:{section}:WindowMinutes", 1));
+
+        return options.AddPolicy(policy, httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Request.RouteValues[routeValue]?.ToString()?.ToLowerInvariant() ?? "none",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitLimit,
+                    Window = window,
+                    QueueLimit = 0
+                }));
+    }
+
+    /// <summary>
     /// Counts every signed-in user's requests against a <see cref="UserRateLimiter"/>, which
     /// <see cref="Hosting.WbsktHost.UseWbsktPipeline"/> applies after authentication.
     /// </summary>

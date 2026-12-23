@@ -42,6 +42,13 @@ public static class RateLimitPolicies
     public const string BillingWebhooks = "billing-webhooks";
 
     /// <summary>
+    /// A tenant's invoices, read live from the payment provider. Each one is a call on the same API key
+    /// that checkout and the webhook sync use, so a page left reloading must not spend the provider's rate
+    /// limit for them. Partitioned per tenant, from the route's <c>tenantRef</c>.
+    /// </summary>
+    public const string BillingProviderReads = "billing-provider-reads";
+
+    /// <summary>
     /// Client enrollment by registration PIN. Anonymous by necessity - the client has no credential
     /// yet - and the PIN is the only thing standing between the internet and a client in someone's
     /// workspace, so guessing at it has to be slow. Partitioned per IP.

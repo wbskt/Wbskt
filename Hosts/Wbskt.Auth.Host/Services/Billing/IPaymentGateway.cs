@@ -1,4 +1,3 @@
-using Wbskt.Auth.Models;
 using Wbskt.Models.Billing;
 
 namespace Wbskt.Auth.Host.Services.Billing;
@@ -47,13 +46,18 @@ public interface IPaymentGateway
     Task<ProviderIdList> ListDisputedPaymentIdsAsync(DateTimeOffset createdFrom, CancellationToken ct);
 
     /// <summary>
-    /// One page of the payments <paramref name="customerId"/> made, newest first, by page number from 0.
-    /// A page shorter than <paramref name="pageSize"/> is the last. Checkouts never paid (a payment
-    /// waiting for a card, or one abandoned) are left out, so a page can hold fewer than it read.
+    /// One page of the payments <paramref name="customerId"/> made at or before <paramref name="createdTo"/>,
+    /// newest first, by page number from 0. Holding <paramref name="createdTo"/> for every page keeps a
+    /// payment made meanwhile from shifting a row onto the next one. A page shorter than
+    /// <paramref name="pageSize"/> is the last. Checkouts never paid (a payment waiting for a card, or one
+    /// abandoned) are left out, so a page can hold fewer than it read.
     /// </summary>
-    Task<ProviderPaymentPage> ListCustomerPaymentsAsync(string customerId, int pageNumber, int pageSize, CancellationToken ct);
+    Task<ProviderPaymentPage> ListCustomerPaymentsAsync(string customerId, DateTimeOffset createdTo, int pageNumber, int pageSize, CancellationToken ct);
 
-    /// <summary>The invoice the provider issued for <paramref name="paymentId"/>, as a PDF; null when it has none.</summary>
+    /// <summary>
+    /// The invoice the provider issued for <paramref name="paymentId"/>, as a PDF; null when it has none.
+    /// An answer that is not a PDF, or is larger than an invoice can be, throws as a provider failure.
+    /// </summary>
     Task<byte[]?> FindInvoicePdfAsync(string paymentId, CancellationToken ct);
 
     /// <summary>
@@ -166,17 +170,32 @@ public sealed record ProviderPaymentPage(IReadOnlyList<ProviderPaymentSummary> P
 
 /// <summary>
 /// A payment as the provider lists it: the amount charged, tax included, in <c>Currency</c>'s main unit,
-/// where it stands, the subscription it paid for (null for a one-time purchase), and the tenant its
-/// checkout named in its metadata.
+/// where it stands, the subscription it paid for (null for a one-time purchase), the tenant its checkout
+/// named in its metadata, and for a subscription the period it paid for.
 /// </summary>
 public sealed record ProviderPaymentSummary(
     string Id,
     DateTimeOffset CreatedAt,
     decimal Amount,
     string Currency,
-    BillingInvoiceStatus Status,
+    ProviderPaymentState State,
     string? SubscriptionId,
-    Guid? TenantRef);
+    Guid? TenantRef,
+    DateTimeOffset? PeriodStart = null,
+    DateTimeOffset? PeriodEnd = null);
+
+/// <summary>Where a listed payment stands with the provider.</summary>
+public enum ProviderPaymentState
+{
+    Succeeded,
+    Processing,
+    Failed,
+    Refunded,
+    PartiallyRefunded,
+
+    /// <summary>A chargeback is open and not decided yet.</summary>
+    Disputed
+}
 
 public sealed record PaymentLine(string ProductId, int Quantity);
 

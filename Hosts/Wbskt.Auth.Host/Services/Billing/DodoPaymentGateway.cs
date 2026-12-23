@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using Wbskt.Auth.Models;
 using Wbskt.Models.Billing;
 
 namespace Wbskt.Auth.Host.Services.Billing;
@@ -19,6 +18,15 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
 
     private const int ListPageSize = 100;
     private const int MaxListPages = 50;
+    private const int MaxInvoiceBytes = 10 * 1024 * 1024;
+
+    private static readonly byte[] PdfMagic = "%PDF-"u8.ToArray();
+
+    // Checkouts that never took money: no invoice of anyone's, so left out of a customer's payments.
+    private static readonly HashSet<string> UnpaidStatuses = new(StringComparer.Ordinal)
+    {
+        "cancelled", "requires_customer_action", "requires_merchant_action", "requires_payment_method", "requires_confirmation"
+    };
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -120,9 +128,10 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
     public async Task<ProviderIdList> ListDisputedPaymentIdsAsync(DateTimeOffset createdFrom, CancellationToken ct) =>
         await ListIdsAsync("disputes", createdFrom, item => item.PaymentId, ct);
 
-    public async Task<ProviderPaymentPage> ListCustomerPaymentsAsync(string customerId, int pageNumber, int pageSize, CancellationToken ct)
+    public async Task<ProviderPaymentPage> ListCustomerPaymentsAsync(string customerId, DateTimeOffset createdTo, int pageNumber, int pageSize, CancellationToken ct)
     {
-        string path = $"payments?customer_id={Uri.EscapeDataString(customerId)}&page_size={pageSize}&page_number={pageNumber}";
+        string to = Uri.EscapeDataString(FormatTime(createdTo));
+        string path = $"payments?customer_id={Uri.EscapeDataString(customerId)}&created_at_lte={to}&page_size={pageSize}&page_number={pageNumber}";
         using HttpResponseMessage response = await http.GetAsync(path, ct);
         DodoPaymentList? body = await ReadAsync<DodoPaymentList>(response, "list a customer's payments", ct);
         IReadOnlyList<DodoPaymentListItem> items = body?.Items ?? throw new InvalidOperationException("Dodo's list of payments had no items field.");
@@ -145,7 +154,33 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
         }
 
         EnsureSucceeded(response, "read an invoice");
-        return await response.Content.ReadAsByteArrayAsync(ct);
+        if (response.Content.Headers.ContentLength is > MaxInvoiceBytes)
+        {
+            throw new HttpRequestException($"Dodo answered an invoice of {response.Content.Headers.ContentLength} bytes, over the {MaxInvoiceBytes} an invoice can be.");
+        }
+
+        // Read to one byte past the cap, so an answer without a length is held to it too.
+        await using Stream body = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        byte[] chunk = new byte[81920];
+        int read;
+        while ((read = await body.ReadAsync(chunk, ct)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > MaxInvoiceBytes)
+            {
+                throw new HttpRequestException($"Dodo answered an invoice over the {MaxInvoiceBytes} bytes an invoice can be.");
+            }
+        }
+
+        byte[] pdf = buffer.ToArray();
+        if (!pdf.AsSpan().StartsWith(PdfMagic))
+        {
+            // Served as application/pdf, so anything else (an error page, JSON) would reach the user as a broken file.
+            throw new HttpRequestException($"Dodo answered invoice {paymentId} with something that is not a PDF ({response.Content.Headers.ContentType?.MediaType ?? "no content type"}).");
+        }
+
+        return pdf;
     }
 
     public async Task<ProviderProduct?> FindProductAsync(string productId, CancellationToken ct)
@@ -300,23 +335,39 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
     /// </summary>
     private ProviderPaymentSummary? ReadPaymentSummary(DodoPaymentListItem item)
     {
-        BillingInvoiceStatus? status = item.Status switch
+        ProviderPaymentState? state = item.Status switch
         {
             "succeeded" => (ReadDisputeStatus(item.DisputeStatus), item.RefundStatus) switch
             {
-                (PaymentDispute.Lost, _) or (_, "full") => BillingInvoiceStatus.Refunded,
-                (PaymentDispute.Open, _) => BillingInvoiceStatus.Disputed,
-                (_, "partial") => BillingInvoiceStatus.PartiallyRefunded,
-                _ => BillingInvoiceStatus.Paid
+                (PaymentDispute.Lost, _) or (_, "full") => ProviderPaymentState.Refunded,
+                (PaymentDispute.Open, _) => ProviderPaymentState.Disputed,
+                (_, "partial") => ProviderPaymentState.PartiallyRefunded,
+                _ => ProviderPaymentState.Succeeded
             },
-            "processing" or "requires_capture" or "partially_captured" or "partially_captured_and_capturable" => BillingInvoiceStatus.Processing,
-            "failed" => BillingInvoiceStatus.Failed,
+            "processing" or "requires_capture" or "partially_captured" or "partially_captured_and_capturable" => ProviderPaymentState.Processing,
+            "failed" => ProviderPaymentState.Failed,
             _ => null
         };
-        if (status is not { } known || item.PaymentId is not { Length: > 0 } id)
+        if (item.PaymentId is not { Length: > 0 } id)
         {
             return null;
         }
+
+        if (state is not { } known)
+        {
+            // A status added after this was written is left out until it is understood, as a subscription's is.
+            if (item.Status is null || !UnpaidStatuses.Contains(item.Status))
+            {
+                logger.LogWarning("Dodo payment {PaymentId} has status {Status}, which is not known here; leaving it out of the invoices.", id, item.Status);
+            }
+
+            return null;
+        }
+
+        // A payment covers one subscription here; one covering several shows the span of them all.
+        IReadOnlyList<DodoServicePeriod> periods = item.ServicePeriods ?? [];
+        DateTimeOffset? periodStart = periods.Select(p => p.StartsAt).Where(t => t is not null).Min();
+        DateTimeOffset? periodEnd = periods.Select(p => p.EndsAt).Where(t => t is not null).Max();
 
         // Two decimal places, as FindProductAsync reads a price.
         return new ProviderPaymentSummary(
@@ -326,7 +377,9 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
             item.Currency ?? "",
             known,
             string.IsNullOrEmpty(item.SubscriptionId) ? null : item.SubscriptionId,
-            ReadTenantRef(item.Metadata));
+            ReadTenantRef(item.Metadata),
+            periodStart,
+            periodEnd);
     }
 
     private static Guid? ReadTenantRef(Dictionary<string, JsonElement>? metadata) =>
@@ -339,7 +392,7 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
     // Items made while it pages can shift one onto the next page, so ids are kept once.
     private async Task<ProviderIdList> ListIdsAsync(string path, DateTimeOffset createdFrom, Func<DodoListItem, string?> id, CancellationToken ct)
     {
-        string from = Uri.EscapeDataString(createdFrom.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture));
+        string from = Uri.EscapeDataString(FormatTime(createdFrom));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         for (int page = 0; page < MaxListPages; page++)
         {
@@ -358,6 +411,9 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
         logger.LogWarning("Listed {Pages} pages of Dodo {Path} since {From} and stopped; the rest are not reconciled this time.", MaxListPages, path, createdFrom);
         return new ProviderIdList(ids, Complete: false);
     }
+
+    private static string FormatTime(DateTimeOffset time) =>
+        time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
 
     private static async Task<T?> ReadAsync<T>(HttpResponseMessage response, string what, CancellationToken ct)
     {
