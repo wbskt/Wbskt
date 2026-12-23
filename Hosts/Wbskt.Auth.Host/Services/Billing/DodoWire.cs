@@ -73,6 +73,21 @@ internal sealed record DodoListItem(
     [property: JsonPropertyName("payment_id")] string? PaymentId,
     [property: JsonPropertyName("status")] string? Status = null);
 
+// A page of GET /payments, with the fields the invoice list shows. "total_amount" is in the currency's
+// lowest unit, tax included.
+internal sealed record DodoPaymentList([property: JsonPropertyName("items")] IReadOnlyList<DodoPaymentListItem>? Items);
+
+internal sealed record DodoPaymentListItem(
+    [property: JsonPropertyName("payment_id")] string? PaymentId,
+    [property: JsonPropertyName("status")] string? Status,
+    [property: JsonPropertyName("total_amount")] long? TotalAmount,
+    [property: JsonPropertyName("currency")] string? Currency,
+    [property: JsonPropertyName("created_at")] DateTimeOffset? CreatedAt,
+    [property: JsonPropertyName("subscription_id")] string? SubscriptionId,
+    [property: JsonPropertyName("refund_status")] string? RefundStatus,
+    [property: JsonPropertyName("dispute_status")] string? DisputeStatus,
+    [property: JsonPropertyName("metadata")] Dictionary<string, JsonElement>? Metadata);
+
 internal sealed record DodoDispute(
     [property: JsonPropertyName("dispute_id")] string? DisputeId,
     [property: JsonPropertyName("dispute_status")] string? DisputeStatus,
