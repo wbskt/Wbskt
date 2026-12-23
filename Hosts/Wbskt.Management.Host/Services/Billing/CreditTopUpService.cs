@@ -51,6 +51,7 @@ internal sealed class CreditTopUpService(ICreditGrantProvider grants, IWorkspace
             grant.Source == StaffCreditGrants.Source ? CreditTopUpKind.Given : CreditTopUpKind.Bought,
             grant.Credits,
             status is CreditTopUpStatus.Active or CreditTopUpStatus.OnHold ? left : 0m,
+            grant.Drawn,
             grant.GrantedAt.ToUtcOffset(),
             grant.ExpiresAt.ToUtcOffset(),
             status);
