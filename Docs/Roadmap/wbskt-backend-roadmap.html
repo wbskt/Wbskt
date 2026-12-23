@@ -341,6 +341,11 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "work": {
+  "1129": {
+   "state": "progress",
+   "why": "Plan & usage lists the account's invoices with a PDF download instead of only pointing to Dodo's portal. The auth host reads them live from Dodo under the tenant's own customer (PR #1131, open); the console table is Console#274 under Console#272, and the docs are fluffy-waddle#46.",
+   "prs": [1131]
+  },
   "1125": {
    "state": "progress",
    "why": "Checkout, the billing portal and billing emails sent people to the console's root, so the page that waits for a new plan never showed. ReturnUrl now points at /billing (PR #1126, open). Payments themselves stay off on dev until the DODO_* keys and the webhook are set on the VM; the console now says so instead of 'Try again' (Console#267). The same PR pins Microsoft.Bcl.Cryptography past a new high advisory that failed every image scan (#1127), and stops Dodo's checkout-session, customer and abandoned-checkout events raising the set-aside alert on every checkout (#1128).",
@@ -651,6 +656,7 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "issues": [
+  {"n":1129,"t":"Billing: list a tenant's Dodo invoices and serve each one's PDF","s":"o","m":"M2","p":null,"a":["auth"],"pr":"P2","sz":"S"},
   {"n":1128,"t":"Every Dodo checkout raises the set-aside alert with informational webhooks","s":"o","m":"M2","p":167,"a":["auth"],"pr":"P2","sz":"S"},
   {"n":1127,"t":"Pin Microsoft.Bcl.Cryptography past GHSA-jhxf-6qff-p2jg","s":"o","m":"M2","p":null,"a":["ops"],"pr":"P1","sz":"S"},
   {"n":1125,"t":"Checkout and billing emails return to the console's home page, not its billing page","s":"o","m":"M2","p":167,"a":["auth","ops"],"pr":"P2","sz":"S"},
