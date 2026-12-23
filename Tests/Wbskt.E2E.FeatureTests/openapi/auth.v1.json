@@ -109,6 +109,62 @@
           "Yearly"
         ]
       },
+      "BillingInvoiceKind": {
+        "enum": [
+          "Subscription",
+          "CreditPack"
+        ]
+      },
+      "BillingInvoiceResponse": {
+        "properties": {
+          "amount": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "hasPdf": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BillingInvoiceKind"
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BillingInvoiceStatus"
+          }
+        },
+        "required": [
+          "paymentId",
+          "createdAt",
+          "amount",
+          "currency",
+          "status",
+          "kind",
+          "hasPdf"
+        ],
+        "type": "object"
+      },
+      "BillingInvoiceStatus": {
+        "enum": [
+          "Paid",
+          "Processing",
+          "Failed",
+          "Refunded",
+          "PartiallyRefunded",
+          "Disputed"
+        ]
+      },
       "BillingPortalResponse": {
         "properties": {
           "url": {
@@ -346,6 +402,54 @@
         "required": [
           "token"
         ],
+        "type": "object"
+      },
+      "EntityTagHeaderValue": {
+        "properties": {
+          "isWeak": {
+            "type": "boolean"
+          },
+          "tag": {
+            "$ref": "#/components/schemas/StringSegment"
+          }
+        },
+        "type": "object"
+      },
+      "FileContentResult": {
+        "properties": {
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enableRangeProcessing": {
+            "type": "boolean"
+          },
+          "entityTag": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntityTagHeaderValue"
+              }
+            ]
+          },
+          "fileContents": {
+            "format": "byte",
+            "type": "string"
+          },
+          "fileDownloadName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastModified": {
+            "format": "date-time"
+          }
+        },
         "type": "object"
       },
       "ForgotPasswordRequest": {
@@ -586,6 +690,35 @@
         "required": [
           "accessToken",
           "refreshToken"
+        ],
+        "type": "object"
+      },
+      "PageOfBillingInvoiceResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BillingInvoiceResponse"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalCount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -1080,6 +1213,42 @@
           "difficulty",
           "expiresAt"
         ],
+        "type": "object"
+      },
+      "StringSegment": {
+        "properties": {
+          "buffer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasValue": {
+            "type": "boolean"
+          },
+          "length": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "offset": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
         "type": "object"
       },
       "SubscriptionStatus": {
@@ -2507,6 +2676,104 @@
                   "$ref": "#/components/schemas/BillingCheckoutResponse"
                 }
               }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "TenantBilling"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenantRef}/billing/invoices": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenantRef",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfBillingInvoiceResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfBillingInvoiceResponse"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfBillingInvoiceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "TenantBilling"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenantRef}/billing/invoices/{paymentId}/pdf": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paymentId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenantRef",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "application/problem+json": {}
             },
             "description": "OK"
           }
