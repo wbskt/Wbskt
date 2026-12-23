@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Wbskt.E2E.FeatureTests.Fixtures;
 using Wbskt.Auth.Models;
+using Wbskt.Models.Billing;
+using Wbskt.Primitives.Constants;
 
 namespace Wbskt.E2E.FeatureTests.Scenarios.Auth;
 
@@ -413,5 +415,27 @@ public sealed class TenantLifecycleTests(ServicesFixture fixture)
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ServicesFixture.ReadErrorCodeAsync(response)).Should().Be("AUTH_ALREADY_MEMBER");
+    }
+
+    [SkippableFact]
+    public async Task TEN_22_TheTenantsList_CarriesThePlanAndTheCallersAccess()
+    {
+        Skip.IfNot(fixture.HostsAvailable, "E2E hosts not running — skipping.");
+
+        var admin = await fixture.CreateUserAsync();
+        var tenantRef = await fixture.GetTenantRefAsync(admin.Token);
+        var member = await fixture.CreateUserInTenantAsync(admin.Token, tenantRef);
+
+        var own = (await fixture.GetTenantsAsync(admin.Token)).Single(t => t.RefId == tenantRef);
+        own.Plan.Should().Be(PlanCode.Free);
+        own.Roles.Should().Equal("Admin");
+        own.Permissions.Should().Contain([PermissionNames.BillingManage, PermissionNames.UsersManage, PermissionNames.WorkspacesCreate]);
+
+        var invited = (await fixture.GetTenantsAsync(member.Token)).Single(t => t.RefId == tenantRef);
+        invited.Plan.Should().Be(PlanCode.Free);
+
+        // CreateUserInTenantAsync takes the User role back off, so this member holds nothing tenant-wide.
+        invited.Roles.Should().BeEmpty();
+        invited.Permissions.Should().BeEmpty();
     }
 }

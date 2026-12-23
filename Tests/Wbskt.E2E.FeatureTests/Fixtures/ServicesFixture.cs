@@ -501,7 +501,7 @@ public sealed class ServicesFixture : IDisposable
         (await Auth.As(token).GetInvitationsAsync(tenantRef, limit: 200)).Items.ToList();
 
     /// <summary>Every tenant the caller belongs to, not just the first.</summary>
-    public Task<IReadOnlyList<TenantResponse>> GetTenantsAsync(string token) =>
+    public Task<IReadOnlyList<TenantMembershipResponse>> GetTenantsAsync(string token) =>
         Auth.As(token).GetTenantsAsync();
 
     /// <summary>Finds a tenant member's public reference by email, or null when absent.</summary>

@@ -8,6 +8,7 @@ using Wbskt.Auth.Models;
 using Wbskt.EventBus.Abstractions;
 using Wbskt.Events.Auth;
 using Wbskt.Infrastructure;
+using Wbskt.Models.Billing;
 using Wbskt.Primitives.Constants;
 using Wbskt.Primitives.Exceptions;
 
@@ -46,15 +47,35 @@ public sealed class TenantServiceTests
     }
 
     [Fact]
-    public async Task The_callers_tenants_are_listed_by_reference_and_name()
+    public async Task The_callers_tenants_are_listed_with_the_plan_and_what_they_hold_there()
     {
         var acme = Guid.NewGuid();
+        var other = Guid.NewGuid();
         _tenants.Setup(p => p.GetTenantsForUserAsync(CallerId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new Tenant { Id = TenantId, RefId = acme, Name = "Acme" }]);
+            .ReturnsAsync([
+                new Tenant { Id = TenantId, RefId = acme, Name = "Acme", Plan = PlanCode.Maker },
+                new Tenant { Id = TenantId + 1, RefId = other, Name = "Other", Plan = PlanCode.Free }
+            ]);
+        _accessControl.Setup(p => p.GetTenantAccessForUserAsync(CallerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                new TenantAccessGrant(TenantId, TenantAccessKind.Role, "Admin"),
+                new TenantAccessGrant(TenantId, TenantAccessKind.Permission, PermissionNames.UsersRead),
+                new TenantAccessGrant(TenantId, TenantAccessKind.Permission, PermissionNames.BillingRead),
+                new TenantAccessGrant(TenantId, TenantAccessKind.Permission, PermissionNames.BillingRead)
+            ]);
 
         var result = await _service.GetTenantsForUserAsync(CallerId);
 
-        Assert.Equal(new TenantResponse(acme, "Acme"), Assert.Single(result.Value));
+        var tenants = result.Value.ToList();
+        Assert.Equal(2, tenants.Count);
+        Assert.Equal((acme, "Acme", PlanCode.Maker), (tenants[0].RefId, tenants[0].Name, tenants[0].Plan));
+        Assert.Equal(["Admin"], tenants[0].Roles);
+        Assert.Equal([PermissionNames.BillingRead, PermissionNames.UsersRead], tenants[0].Permissions);
+
+        // A tenant the caller holds nothing in tenant-wide (only workspace roles) still lists, empty-handed.
+        Assert.Equal(other, tenants[1].RefId);
+        Assert.Empty(tenants[1].Roles);
+        Assert.Empty(tenants[1].Permissions);
     }
 
     // ---------------------------------------------------------------- invitations

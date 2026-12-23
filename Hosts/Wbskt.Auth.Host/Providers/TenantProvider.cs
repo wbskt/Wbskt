@@ -6,6 +6,7 @@ using Wbskt.Auth.Models;
 using Wbskt.Infrastructure;
 using Wbskt.Infrastructure.Events.Outbox;
 using Wbskt.Models;
+using Wbskt.Models.Billing;
 
 namespace Wbskt.Auth.Host.Providers;
 
@@ -42,7 +43,8 @@ internal sealed class TenantProvider : BaseSqlProvider, ITenantProvider
                 RefId = r.GetGuid(r.GetOrdinal("RefId")),
                 Name = r.GetString(r.GetOrdinal("Name")),
                 Description = r.GetNullableString("Description"),
-                CreatedAt = r.GetUtcDateTime("CreatedAt")
+                CreatedAt = r.GetUtcDateTime("CreatedAt"),
+                Plan = Enum.Parse<PlanCode>(r.GetString(r.GetOrdinal("PlanCode")))
             },
             cancellationToken
         );

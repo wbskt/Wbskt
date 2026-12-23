@@ -16,7 +16,7 @@ namespace Wbskt.Auth.Host.Services;
 /// </summary>
 public interface ITenantService
 {
-    Task<Result<IReadOnlyCollection<TenantResponse>>> GetTenantsForUserAsync(int callerId, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyCollection<TenantMembershipResponse>>> GetTenantsForUserAsync(int callerId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Creates a tenant with the caller as its administrator. The only endpoint here that is not

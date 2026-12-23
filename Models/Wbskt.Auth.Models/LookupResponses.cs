@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using Wbskt.Models.Billing;
 
 namespace Wbskt.Auth.Models;
 
@@ -12,6 +13,17 @@ public record RoleResponse(Guid RefId, string Name, string? Description);
 public record GroupResponse(Guid RefId, string Name, Guid? ParentGroupRefId);
 
 public record TenantResponse(Guid RefId, string Name);
+
+/// <summary>
+/// A tenant the caller belongs to, as <c>GET /api/v1/tenants</c> lists it: enough to draw it and decide
+/// what the caller may do there without a call per tenant.
+/// </summary>
+/// <param name="RefId">The tenant's reference, which every other tenant route takes.</param>
+/// <param name="Name">The tenant's name.</param>
+/// <param name="Plan">The tenant's plan.</param>
+/// <param name="Roles">The names of the roles the caller holds tenant-wide, directly or through a group; empty when they hold only workspace roles.</param>
+/// <param name="Permissions">The permissions the caller holds tenant-wide, the set the tenant's own routes check.</param>
+public record TenantMembershipResponse(Guid RefId, string Name, PlanCode Plan, IReadOnlyCollection<string> Roles, IReadOnlyCollection<string> Permissions);
 
 public record CreateRoleRequest(
     [Required]

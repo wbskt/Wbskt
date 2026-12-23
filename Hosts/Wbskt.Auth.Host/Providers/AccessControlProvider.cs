@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
+using Wbskt.Auth.Host.Models;
 using Wbskt.Auth.Models;
 using Wbskt.Infrastructure;
 using Wbskt.Models;
@@ -281,6 +282,19 @@ internal sealed class AccessControlProvider : BaseSqlProvider, IAccessControlPro
             p.AddWithValue("@TenantId", tenantId);
             p.AddWithValue("@WorkspaceId", workspaceId ?? (object)DBNull.Value);
         }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<TenantAccessGrant>> GetTenantAccessForUserAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        return await ExecuteCollectionAsync(
+            "dbo.TenantAccess_GetBy_UserId",
+            p => p.AddWithValue("@UserId", userId),
+            r => new TenantAccessGrant(
+                r.GetInt32(r.GetOrdinal("TenantId")),
+                Enum.Parse<TenantAccessKind>(r.GetString(r.GetOrdinal("Kind"))),
+                r.GetString(r.GetOrdinal("Name"))),
+            cancellationToken
+        );
     }
 
     public async Task<IReadOnlyCollection<RoleAssignmentResponse>> GetUserRolesAsync(int userId, int tenantId, CancellationToken cancellationToken = default)
