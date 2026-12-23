@@ -238,23 +238,7 @@ public static class Program
         builder.Services.AddWorkflowManagementServices(builder.Configuration);
 
         // Event Bus & Logging
-        var dbEventLoggingBusConfig = builder.Services.AddDatabaseEventLogging(builder.Configuration, role);
-
-        builder.Services.AddRabbitMqEventBus(builder.Configuration, 
-            configureBus: configurator =>
-            {
-                dbEventLoggingBusConfig(configurator);
-
-                // Register Auto SignalR Forwarding Consumers. Not on a ClientAuth instance: it has no
-                // hub, so it would only take broadcasts off the shared queue for nobody.
-                if (role == HostRole.All)
-                {
-                    configurator.AddAutoSignalRForwarding();
-                }
-            },
-            // The audit log retries whole batches on a longer schedule of its own.
-            endpointsWithOwnRetry: [EventLoggerHandlerDefinition.QueueName],
-            consumerAssemblies: [typeof(Program).Assembly]);
+        builder.Services.AddManagementEventBus(builder.Configuration, role);
 
         // Commands and pings go straight to the bus, so they are attributed to their sender there; the
         // queued bus does the same for everything else (see ActorStampingEventBus).
