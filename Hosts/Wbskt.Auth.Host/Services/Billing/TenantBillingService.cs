@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using Wbskt.Auth.Host.Models;
 using Wbskt.Auth.Host.Providers;
@@ -24,6 +26,11 @@ internal sealed class TenantBillingService(
     private static readonly Error PlanSetByOperator = Error.Conflict(
         "BILLING_PLAN_SET_BY_OPERATOR",
         "Wbskt has set this tenant's plan, so a subscription would charge beside it and change nothing. Contact us to change the plan; credit packs can still be bought.");
+    private static readonly Error InvoiceNotFound = Error.NotFound("BILLING_INVOICE_NOT_FOUND", "No invoice of this account has that payment id.");
+    private static readonly Regex PaymentIdShape = new("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant);
+    private const int InvoicePageSize = 20;
+    private const int ProviderMaxPageSize = 100;
+
     private static readonly Error NotConfigured = Error.Unavailable("BILLING_UNAVAILABLE", "Payments are not set up on this deployment.");
 
     public async Task<Result<Page<CreditPurchaseResponse>>> GetCreditPurchasesAsync(PageRequest page, DateTimeOffset? expiresAfter, CancellationToken ct)
@@ -321,6 +328,108 @@ internal sealed class TenantBillingService(
             return ProviderFailure.ToError(ex);
         }
     }
+
+    public async Task<Result<Page<BillingInvoiceResponse>>> GetInvoicesAsync(int tenantId, PageRequest page, CancellationToken ct)
+    {
+        // The cursor is the provider's next page number.
+        Result<int> pageNumber = page.Offset();
+        if (pageNumber.IsFailure)
+        {
+            return pageNumber.Error;
+        }
+
+        if (await billing.FindCustomerAsync(tenantId, gateway.Name, ct) is not { } customer)
+        {
+            return new Page<BillingInvoiceResponse> { Items = [] };
+        }
+
+        if (!gateway.IsConfigured)
+        {
+            return NotConfigured;
+        }
+
+        if (await plans.FindByIdAsync(tenantId, ct) is not { } tenant)
+        {
+            return TenantNotFound;
+        }
+
+        int take = Math.Min(page.LimitOr(InvoicePageSize), ProviderMaxPageSize);
+        ProviderPaymentPage read;
+        try
+        {
+            read = await gateway.ListCustomerPaymentsAsync(customer.CustomerId, pageNumber.Value, take, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "{Provider} could not list the payments of tenant {TenantId}.", gateway.Name, tenantId);
+            return ProviderFailure.ToError(ex);
+        }
+
+        return new Page<BillingInvoiceResponse>
+        {
+            Items = read.Payments
+                .Where(p => IsTenantsOwn(customer, tenant, p.TenantRef))
+                .Select(p => new BillingInvoiceResponse(
+                    p.Id,
+                    p.CreatedAt,
+                    p.Amount,
+                    p.Currency,
+                    p.Status,
+                    p.SubscriptionId is null ? BillingInvoiceKind.CreditPack : BillingInvoiceKind.Subscription,
+                    HasInvoice(p.Status)))
+                .ToList(),
+            NextCursor = read.Full ? (pageNumber.Value + 1).ToString(CultureInfo.InvariantCulture) : null
+        };
+    }
+
+    public async Task<Result<BillingInvoicePdf>> GetInvoicePdfAsync(int tenantId, string paymentId, CancellationToken ct)
+    {
+        if (!PaymentIdShape.IsMatch(paymentId) || await billing.FindCustomerAsync(tenantId, gateway.Name, ct) is not { } customer)
+        {
+            return InvoiceNotFound;
+        }
+
+        if (!gateway.IsConfigured)
+        {
+            return NotConfigured;
+        }
+
+        if (await plans.FindByIdAsync(tenantId, ct) is not { } tenant)
+        {
+            return TenantNotFound;
+        }
+
+        try
+        {
+            // The payment is read first, so a guessed id of another customer's payment serves nothing.
+            if (await gateway.FindPaymentAsync(paymentId, ct) is not { Succeeded: true } payment
+                || payment.CustomerId != customer.CustomerId
+                || !IsTenantsOwn(customer, tenant, payment.TenantRef)
+                || await gateway.FindInvoicePdfAsync(paymentId, ct) is not { } pdf)
+            {
+                return InvoiceNotFound;
+            }
+
+            return new BillingInvoicePdf($"wbskt-invoice-{payment.CreatedAt.UtcDateTime:yyyy-MM-dd}-{paymentId}.pdf", pdf);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "{Provider} could not serve the invoice of payment {PaymentId} for tenant {TenantId}.", gateway.Name, paymentId, tenantId);
+            return ProviderFailure.ToError(ex);
+        }
+    }
+
+    /// <summary>
+    /// Whether a payment of the tenant's customer is the tenant's own. A customer another tenant pays as
+    /// too (from a checkout before each tenant had its own) holds that tenant's payments as well, so
+    /// there only those whose checkout named this tenant are.
+    /// </summary>
+    private static bool IsTenantsOwn(BillingCustomer customer, TenantPlan tenant, Guid? paymentTenantRef) =>
+        !customer.Shared || paymentTenantRef == tenant.TenantRefId;
+
+    /// <summary>The provider issues an invoice for a payment once it has gone through, refunded or not.</summary>
+    private static bool HasInvoice(BillingInvoiceStatus status) =>
+        status is BillingInvoiceStatus.Paid or BillingInvoiceStatus.Refunded or BillingInvoiceStatus.PartiallyRefunded or BillingInvoiceStatus.Disputed;
 
     /// <summary>The product a checkout request asks for, if this deployment offers it and the tenant can buy it now.</summary>
     private async Task<Result<string>> ResolveProductAsync(int tenantId, BillingCheckoutRequest request, CancellationToken ct)

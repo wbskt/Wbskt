@@ -1,3 +1,4 @@
+using Wbskt.Auth.Models;
 using Wbskt.Models.Billing;
 
 namespace Wbskt.Auth.Host.Services.Billing;
@@ -44,6 +45,16 @@ public interface IPaymentGateway
 
     /// <summary>The payments with a dispute opened at or after <paramref name="createdFrom"/>, by the payment's id, for the same reconcile.</summary>
     Task<ProviderIdList> ListDisputedPaymentIdsAsync(DateTimeOffset createdFrom, CancellationToken ct);
+
+    /// <summary>
+    /// One page of the payments <paramref name="customerId"/> made, newest first, by page number from 0.
+    /// A page shorter than <paramref name="pageSize"/> is the last. Checkouts never paid (a payment
+    /// waiting for a card, or one abandoned) are left out, so a page can hold fewer than it read.
+    /// </summary>
+    Task<ProviderPaymentPage> ListCustomerPaymentsAsync(string customerId, int pageNumber, int pageSize, CancellationToken ct);
+
+    /// <summary>The invoice the provider issued for <paramref name="paymentId"/>, as a PDF; null when it has none.</summary>
+    Task<byte[]?> FindInvoicePdfAsync(string paymentId, CancellationToken ct);
 
     /// <summary>
     /// Whether the provider accepts this deployment's credentials, by one harmless read. False when it
@@ -146,6 +157,26 @@ public enum PaymentDispute
     /// <summary>Lost, accepted or expired: the money went back to the buyer.</summary>
     Lost
 }
+
+/// <summary>
+/// One page of a customer's payments. <c>Full</c> is true when the provider answered a whole page, so
+/// another may follow; <c>Payments</c> can still be shorter, as unpaid checkouts are left out of it.
+/// </summary>
+public sealed record ProviderPaymentPage(IReadOnlyList<ProviderPaymentSummary> Payments, bool Full);
+
+/// <summary>
+/// A payment as the provider lists it: the amount charged, tax included, in <c>Currency</c>'s main unit,
+/// where it stands, the subscription it paid for (null for a one-time purchase), and the tenant its
+/// checkout named in its metadata.
+/// </summary>
+public sealed record ProviderPaymentSummary(
+    string Id,
+    DateTimeOffset CreatedAt,
+    decimal Amount,
+    string Currency,
+    BillingInvoiceStatus Status,
+    string? SubscriptionId,
+    Guid? TenantRef);
 
 public sealed record PaymentLine(string ProductId, int Quantity);
 

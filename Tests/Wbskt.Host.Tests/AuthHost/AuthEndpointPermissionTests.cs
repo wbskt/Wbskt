@@ -72,6 +72,8 @@ public sealed class AuthEndpointPermissionTests
         ["TenantBillingController.ChangePlan"] = Tenant(PermissionNames.BillingManage),
         ["TenantBillingController.Checkout"] = Tenant(PermissionNames.BillingManage),
         ["TenantBillingController.Get"] = Tenant(PermissionNames.BillingRead),
+        ["TenantBillingController.InvoicePdf"] = Tenant(PermissionNames.BillingRead),
+        ["TenantBillingController.Invoices"] = Tenant(PermissionNames.BillingRead),
         ["TenantBillingController.Portal"] = Tenant(PermissionNames.BillingManage),
         ["WorkspacesController.AddMember"] = Workspace(PermissionNames.UsersManage),
         ["WorkspacesController.DeleteWorkspace"] = Workspace(PermissionNames.UsersManage),

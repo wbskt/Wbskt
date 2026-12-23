@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Wbskt.Auth.Models;
 using Wbskt.Models.Billing;
 
 namespace Wbskt.Auth.Host.Services.Billing;
@@ -118,6 +119,34 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
 
     public async Task<ProviderIdList> ListDisputedPaymentIdsAsync(DateTimeOffset createdFrom, CancellationToken ct) =>
         await ListIdsAsync("disputes", createdFrom, item => item.PaymentId, ct);
+
+    public async Task<ProviderPaymentPage> ListCustomerPaymentsAsync(string customerId, int pageNumber, int pageSize, CancellationToken ct)
+    {
+        string path = $"payments?customer_id={Uri.EscapeDataString(customerId)}&page_size={pageSize}&page_number={pageNumber}";
+        using HttpResponseMessage response = await http.GetAsync(path, ct);
+        DodoPaymentList? body = await ReadAsync<DodoPaymentList>(response, "list a customer's payments", ct);
+        IReadOnlyList<DodoPaymentListItem> items = body?.Items ?? throw new InvalidOperationException("Dodo's list of payments had no items field.");
+
+        // Sorted here too, so the page reads newest first whatever order Dodo keeps within it.
+        List<ProviderPaymentSummary> payments = items
+            .Select(ReadPaymentSummary)
+            .OfType<ProviderPaymentSummary>()
+            .OrderByDescending(p => p.CreatedAt)
+            .ToList();
+        return new ProviderPaymentPage(payments, Full: items.Count >= pageSize);
+    }
+
+    public async Task<byte[]?> FindInvoicePdfAsync(string paymentId, CancellationToken ct)
+    {
+        using HttpResponseMessage response = await http.GetAsync($"invoices/payments/{Uri.EscapeDataString(paymentId)}", ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        EnsureSucceeded(response, "read an invoice");
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
 
     public async Task<ProviderProduct?> FindProductAsync(string productId, CancellationToken ct)
     {
@@ -255,12 +284,50 @@ public sealed class DodoPaymentGateway(HttpClient http, IOptions<DodoOptions> op
 
     /// <summary>Where the payment's latest dispute stands, by Dodo's <c>dispute_status</c>.</summary>
     private static PaymentDispute ReadDispute(IReadOnlyList<DodoDispute>? disputes) =>
-        disputes?.OrderBy(d => d.CreatedAt).LastOrDefault()?.DisputeStatus switch
+        ReadDisputeStatus(disputes?.OrderBy(d => d.CreatedAt).LastOrDefault()?.DisputeStatus);
+
+    private static PaymentDispute ReadDisputeStatus(string? disputeStatus) =>
+        disputeStatus switch
         {
             "dispute_opened" or "dispute_challenged" => PaymentDispute.Open,
             "dispute_lost" or "dispute_accepted" or "dispute_expired" => PaymentDispute.Lost,
             _ => PaymentDispute.None
         };
+
+    /// <summary>
+    /// A listed payment, or null for a checkout never paid (waiting for a card or a confirmation, or
+    /// cancelled before it was), which is no invoice of anyone's.
+    /// </summary>
+    private ProviderPaymentSummary? ReadPaymentSummary(DodoPaymentListItem item)
+    {
+        BillingInvoiceStatus? status = item.Status switch
+        {
+            "succeeded" => (ReadDisputeStatus(item.DisputeStatus), item.RefundStatus) switch
+            {
+                (PaymentDispute.Lost, _) or (_, "full") => BillingInvoiceStatus.Refunded,
+                (PaymentDispute.Open, _) => BillingInvoiceStatus.Disputed,
+                (_, "partial") => BillingInvoiceStatus.PartiallyRefunded,
+                _ => BillingInvoiceStatus.Paid
+            },
+            "processing" or "requires_capture" or "partially_captured" or "partially_captured_and_capturable" => BillingInvoiceStatus.Processing,
+            "failed" => BillingInvoiceStatus.Failed,
+            _ => null
+        };
+        if (status is not { } known || item.PaymentId is not { Length: > 0 } id)
+        {
+            return null;
+        }
+
+        // Two decimal places, as FindProductAsync reads a price.
+        return new ProviderPaymentSummary(
+            id,
+            item.CreatedAt ?? clock.GetUtcNow(),
+            (item.TotalAmount ?? 0) / 100m,
+            item.Currency ?? "",
+            known,
+            string.IsNullOrEmpty(item.SubscriptionId) ? null : item.SubscriptionId,
+            ReadTenantRef(item.Metadata));
+    }
 
     private static Guid? ReadTenantRef(Dictionary<string, JsonElement>? metadata) =>
         metadata is not null && metadata.TryGetValue(TenantRefKey, out JsonElement value) && value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out Guid tenantRef)

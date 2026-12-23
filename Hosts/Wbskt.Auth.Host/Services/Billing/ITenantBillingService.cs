@@ -1,3 +1,4 @@
+using Wbskt.Auth.Host.Models;
 using Wbskt.Auth.Models;
 using Wbskt.Infrastructure;
 using Wbskt.Models;
@@ -20,6 +21,18 @@ public interface ITenantBillingService
 
     /// <summary>The provider's customer portal, once the tenant has paid for something.</summary>
     Task<Result<BillingPortalResponse>> PortalAsync(int tenantId, CancellationToken ct);
+
+    /// <summary>
+    /// The payments the tenant made to the provider, newest first, a page at a time by the provider's own
+    /// page numbers. Empty for a tenant that never paid.
+    /// </summary>
+    Task<Result<Page<BillingInvoiceResponse>>> GetInvoicesAsync(int tenantId, PageRequest page, CancellationToken ct);
+
+    /// <summary>
+    /// The PDF of the invoice for <paramref name="paymentId"/>, once it is checked to be one of the tenant's
+    /// own payments. Another tenant's payment is <c>BILLING_INVOICE_NOT_FOUND</c>, as an unknown one is.
+    /// </summary>
+    Task<Result<BillingInvoicePdf>> GetInvoicePdfAsync(int tenantId, string paymentId, CancellationToken ct);
 
     /// <summary>
     /// Every credit pack bought, or those still to expire after <paramref name="expiresAfter"/>, a page at a

@@ -4,6 +4,7 @@ using Wbskt;
 using Wbskt.E2E.FeatureTests.Fixtures;
 using Wbskt.Auth.Models;
 using Wbskt.Management.Models;
+using Wbskt.Models;
 using Wbskt.Models.Billing;
 
 namespace Wbskt.E2E.FeatureTests.Scenarios.Billing;
@@ -119,6 +120,25 @@ public sealed class UsageE2ETests(ServicesFixture fixture)
         (await ServicesFixture.ReadErrorCodeAsync(checkout)).Should().Be("BILLING_UNAVAILABLE");
         portal.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         webhook.StatusCode.Should().Be(HttpStatusCode.NotFound, "an unconfigured provider takes no webhooks");
+    }
+
+    [SkippableFact]
+    public async Task BILL_06_A_tenant_that_never_paid_has_no_invoices_and_no_invoice_pdf()
+    {
+        Skip.IfNot(fixture.HostsAvailable, "E2E hosts not running — skipping.");
+
+        var (token, _) = await fixture.RegisterAndLoginUserAsync();
+        Guid tenantRef = await fixture.GetTenantRefAsync(token);
+
+        Page<BillingInvoiceResponse> invoices = await fixture.Auth.As(token).GetInvoicesAsync(tenantRef);
+        var pdf = await fixture.Auth.As(token).GetInvoicePdfRawAsync(tenantRef, "pay_0NotThisTenants");
+        var badCursor = await fixture.Auth.As(token).GetInvoicesRawAsync(tenantRef, cursor: "next");
+
+        invoices.Items.Should().BeEmpty("the list is read from the tenant's provider customer, and it has none yet");
+        invoices.NextCursor.Should().BeNull();
+        pdf.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ServicesFixture.ReadErrorCodeAsync(pdf)).Should().Be("BILLING_INVOICE_NOT_FOUND");
+        badCursor.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     private const decimal FreeCreditsPerMonth = 2_000m;

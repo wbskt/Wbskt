@@ -488,6 +488,18 @@ $0.50 per 1,000 a pack costs more per credit than any plan (Maker gives 5,000 a 
   GROUP BY Provider, CustomerId
   HAVING COUNT(DISTINCT TenantId) > 1;
   ```
+- **Invoices.** `GET …/billing/invoices` lists the payments of the customer the portal opens
+  (`dbo.TenantBillingCustomer_FindBy_TenantId`), newest first, read live from the provider a page at a
+  time: the cursor is the provider's next page number. Nothing is stored here. Checkouts never paid
+  (waiting for a card, or abandoned) are left out, so a page can be shorter than asked while a cursor
+  says more follow. Under a customer two tenants share, only payments whose metadata names the tenant
+  are shown, which can hide a renewal that carries none. A tenant that never paid gets an empty page,
+  with or without payments switched on. `GET …/billing/invoices/{paymentId}/pdf` reads the payment
+  first and serves the provider's invoice only for a payment that went through under that same
+  customer (and, under a shared one, names the tenant); any other id is 404
+  `BILLING_INVOICE_NOT_FOUND`, so a guessed id of another customer's payment serves nothing. For now a
+  tenant with two customers (two checkouts opened before the first was paid) sees only the payments of
+  the one the portal opens.
 - **Webhooks.** The provider posts to `/api/callbacks/billing/{provider}` (anonymous, unversioned, on
   api.DOMAIN and auth.DOMAIN). The Standard Webhooks signature over the raw body is checked first, with
   5 minutes' tolerance on its timestamp. Each event is stored once per provider and event id

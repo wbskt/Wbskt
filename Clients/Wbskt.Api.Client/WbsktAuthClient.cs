@@ -536,4 +536,19 @@ public sealed class WbsktAuthClient : WbsktApiClient
     /// <summary><see cref="OpenBillingPortalAsync"/>, returning the response untouched for a caller that asserts on its status or error.</summary>
     public Task<HttpResponseMessage> OpenBillingPortalRawAsync(Guid tenantRef, CancellationToken cancellationToken = default) =>
         SendRawAsync(HttpMethod.Post, $"/api/v1/tenants/{tenantRef}/billing/portal", null, cancellationToken);
+
+    /// <summary>The tenant's payments, newest first, as invoices. <c>GET /api/v1/tenants/{tenantRef}/billing/invoices</c>.</summary>
+    public Task<Page<BillingInvoiceResponse>> GetInvoicesAsync(Guid tenantRef, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) =>
+        ReceiveAsync<Page<BillingInvoiceResponse>>(GetInvoicesRawAsync(tenantRef, cursor, limit, cancellationToken), cancellationToken);
+
+    /// <summary><see cref="GetInvoicesAsync"/>, returning the response untouched for a caller that asserts on its status or error.</summary>
+    public Task<HttpResponseMessage> GetInvoicesRawAsync(Guid tenantRef, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) =>
+        SendRawAsync(HttpMethod.Get, $"/api/v1/tenants/{tenantRef}/billing/invoices{Query(("cursor", cursor), ("limit", limit))}", null, cancellationToken);
+
+    /// <summary>
+    /// The PDF of one payment's invoice, returned untouched: its body is the file.
+    /// <c>GET /api/v1/tenants/{tenantRef}/billing/invoices/{paymentId}/pdf</c>.
+    /// </summary>
+    public Task<HttpResponseMessage> GetInvoicePdfRawAsync(Guid tenantRef, string paymentId, CancellationToken cancellationToken = default) =>
+        SendRawAsync(HttpMethod.Get, $"/api/v1/tenants/{tenantRef}/billing/invoices/{Uri.EscapeDataString(paymentId)}/pdf", null, cancellationToken);
 }
