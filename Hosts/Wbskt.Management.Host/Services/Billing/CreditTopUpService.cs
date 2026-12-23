@@ -57,6 +57,7 @@ internal sealed class CreditTopUpService(ICreditGrantProvider grants, IWorkspace
     }
 
     // As dbo.TenantCreditGrantBalance counts a grant live: not revoked, not held, and expiring after now.
+    // A hold only says why credits that would otherwise count don't, so a spent or expired grant is that.
     private static CreditTopUpStatus StatusOf(CreditGrant grant, DateTime now)
     {
         if (grant.RevokedAt is not null)
@@ -64,16 +65,16 @@ internal sealed class CreditTopUpService(ICreditGrantProvider grants, IWorkspace
             return CreditTopUpStatus.Refunded;
         }
 
-        if (grant.HeldAt is not null)
-        {
-            return CreditTopUpStatus.OnHold;
-        }
-
         if (grant.Drawn >= grant.Credits)
         {
             return CreditTopUpStatus.UsedUp;
         }
 
-        return grant.ExpiresAt > now ? CreditTopUpStatus.Active : CreditTopUpStatus.Expired;
+        if (grant.ExpiresAt <= now)
+        {
+            return CreditTopUpStatus.Expired;
+        }
+
+        return grant.HeldAt is null ? CreditTopUpStatus.Active : CreditTopUpStatus.OnHold;
     }
 }

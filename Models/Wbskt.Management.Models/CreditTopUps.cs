@@ -37,7 +37,7 @@ public enum CreditTopUpKind
 
 /// <summary>
 /// Whether a top-up's credits can be spent now. Where more than one fits, <c>Refunded</c> comes before
-/// <c>OnHold</c>, <c>OnHold</c> before <c>UsedUp</c>, and <c>UsedUp</c> before <c>Expired</c>.
+/// <c>UsedUp</c>, <c>UsedUp</c> before <c>Expired</c>, and <c>Expired</c> before <c>OnHold</c>.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CreditTopUpStatus>))]
 public enum CreditTopUpStatus

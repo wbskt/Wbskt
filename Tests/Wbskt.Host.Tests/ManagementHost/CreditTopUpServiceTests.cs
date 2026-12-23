@@ -33,11 +33,13 @@ public sealed class CreditTopUpServiceTests
         Assert.Null(result.Value.NextCursor);
     }
 
-    // A refund beats a hold, a hold beats used up, and used up beats expired: each says why what is left
+    // A refund beats used up, used up beats expired, and expired beats a hold: each says why what is left
     // can't be spent, and only a hold keeps it, since releasing the hold gives it back.
     [Theory]
     [InlineData(true, true, 10, 1, CreditTopUpStatus.Refunded, 0)]
     [InlineData(false, true, 10, 1, CreditTopUpStatus.OnHold, 6)]
+    [InlineData(false, true, 10, -1, CreditTopUpStatus.Expired, 0)]
+    [InlineData(false, true, 16, 1, CreditTopUpStatus.UsedUp, 0)]
     [InlineData(false, false, 10, -1, CreditTopUpStatus.Expired, 0)]
     [InlineData(false, false, 10, 0, CreditTopUpStatus.Expired, 0)]
     [InlineData(false, false, 16, -1, CreditTopUpStatus.UsedUp, 0)]
