@@ -314,8 +314,8 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
    "short": "Post",
    "due": null,
    "start": "2027-01-01",
-   "open": 80,
-   "closed": 22
+   "open": 79,
+   "closed": 23
   }
  ],
  "asks": [
@@ -341,6 +341,16 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "work": {
+  "1141": {
+   "state": "progress",
+   "why": "The client-auth instance consumed from every management queue, competing with management; it now only publishes, checked by a host-role test (PR #1144, open).",
+   "prs": [1144]
+  },
+  "1142": {
+   "state": "progress",
+   "why": "A new message type is dated from its earliest message rather than its batch's latest, through a new table type, with the old one kept for one release (PR #1145, open, stacked on #1139).",
+   "prs": [1145]
+  },
   "1138": {
    "state": "progress",
    "why": "Management and client-auth both record message-type batches, and ClientMessageTypes_Record had no lock between its update and insert, so a racing batch could commit with its count lost; the nightly conformance run lost 32 of 150 this way. Locked with UPDLOCK, HOLDLOCK and a parallel-batch test (PR #1139, open).",
@@ -653,7 +663,7 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
  "issues": [
   {"n":1141,"t":"Keep bus consumers off the client-auth instance","s":"o","m":"M2","p":null,"a":["management"],"pr":"P1","sz":"S"},
   {"n":1142,"t":"Store a message type's real first-seen time","s":"o","m":"Post","p":null,"a":["management","db"],"pr":"P3","sz":"S"},
-  {"n":1143,"t":"Log consumer retries and faults in the host logs","s":"o","m":"Post","p":null,"a":["ops"],"pr":"P2","sz":"S"},
+  {"n":1143,"t":"Log consumer retries and faults in the host logs","s":"c","m":"Post","p":null,"a":["ops"],"pr":"P2","sz":"S","x":"2026-12-23"},
   {"n":1138,"t":"Message-type counts lose a batch when two are recorded at once","s":"o","m":"M2","p":null,"a":["management","db"],"pr":"P1","sz":"S"},
   {"n":1134,"t":"Return plan, your roles and permissions on the tenants list","s":"c","m":"M2","p":null,"a":["auth"],"pr":"P2","sz":"S","x":"2026-12-23"},
   {"n":1130,"t":"Billing: list an account's credit top-ups with what is left of each","s":"c","m":"M2","p":null,"a":["management"],"pr":"P2","sz":"S","x":"2026-12-23"},
