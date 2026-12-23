@@ -266,6 +266,10 @@ public static class Program
             // A payment provider's webhooks: anonymous and signed. Generous for its retry bursts after an
             // outage; only a flood reaches the limit, and the provider delivers a refused event again.
             options.AddPerIpPolicy(builder.Configuration, RateLimitPolicies.BillingWebhooks, "BillingWebhooks", defaultPermitLimit: 600);
+
+            // A tenant's invoices and their PDFs, each a live call to the payment provider. Paging
+            // through a year and downloading a few fits easily; a page reloading in a loop does not.
+            options.AddPerRouteValuePolicy(builder.Configuration, RateLimitPolicies.BillingProviderReads, "BillingProviderReads", "tenantRef", defaultPermitLimit: 30);
         });
 
         // Signed-in callers (tenant and workspace administration, changing a password): a budget per

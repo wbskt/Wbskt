@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using Wbskt.Auth.Host.Models;
@@ -331,11 +330,10 @@ internal sealed class TenantBillingService(
 
     public async Task<Result<Page<BillingInvoiceResponse>>> GetInvoicesAsync(int tenantId, PageRequest page, CancellationToken ct)
     {
-        // The cursor is the provider's next page number.
-        Result<int> pageNumber = page.Offset();
-        if (pageNumber.IsFailure)
+        Result<InvoiceCursor> cursor = InvoiceCursor.Read(page.Cursor, clock.GetUtcNow());
+        if (cursor.IsFailure)
         {
-            return pageNumber.Error;
+            return cursor.Error;
         }
 
         if (await billing.FindCustomerAsync(tenantId, gateway.Name, ct) is not { } customer)
@@ -357,7 +355,7 @@ internal sealed class TenantBillingService(
         ProviderPaymentPage read;
         try
         {
-            read = await gateway.ListCustomerPaymentsAsync(customer.CustomerId, pageNumber.Value, take, ct);
+            read = await gateway.ListCustomerPaymentsAsync(customer.CustomerId, cursor.Value.CreatedTo, cursor.Value.PageNumber, take, ct);
         }
         catch (HttpRequestException ex)
         {
@@ -365,20 +363,33 @@ internal sealed class TenantBillingService(
             return ProviderFailure.ToError(ex);
         }
 
+        var items = new List<BillingInvoiceResponse>();
+        foreach (ProviderPaymentSummary p in read.Payments.Where(p => IsTenantsOwn(customer, tenant, p.TenantRef)))
+        {
+            bool pack = p.SubscriptionId is null;
+
+            // A page holds few packs, and the pack is this tenant's only if the purchase recorded says so.
+            decimal? credits = pack && await billing.FindCreditPurchaseAsync(gateway.Name, p.Id, ct) is { } purchase && purchase.TenantId == tenantId
+                ? purchase.Credits
+                : null;
+            BillingInvoiceStatus status = ToInvoiceStatus(p.State);
+            items.Add(new BillingInvoiceResponse(
+                p.Id,
+                p.CreatedAt,
+                p.Amount,
+                p.Currency,
+                status,
+                pack ? BillingInvoiceKind.CreditPack : BillingInvoiceKind.Subscription,
+                HasInvoice(status),
+                pack ? null : p.PeriodStart,
+                pack ? null : p.PeriodEnd,
+                credits));
+        }
+
         return new Page<BillingInvoiceResponse>
         {
-            Items = read.Payments
-                .Where(p => IsTenantsOwn(customer, tenant, p.TenantRef))
-                .Select(p => new BillingInvoiceResponse(
-                    p.Id,
-                    p.CreatedAt,
-                    p.Amount,
-                    p.Currency,
-                    p.Status,
-                    p.SubscriptionId is null ? BillingInvoiceKind.CreditPack : BillingInvoiceKind.Subscription,
-                    HasInvoice(p.Status)))
-                .ToList(),
-            NextCursor = read.Full ? (pageNumber.Value + 1).ToString(CultureInfo.InvariantCulture) : null
+            Items = items,
+            NextCursor = read.Full ? cursor.Value.Next() : null
         };
     }
 
@@ -426,6 +437,17 @@ internal sealed class TenantBillingService(
     /// </summary>
     private static bool IsTenantsOwn(BillingCustomer customer, TenantPlan tenant, Guid? paymentTenantRef) =>
         !customer.Shared || paymentTenantRef == tenant.TenantRefId;
+
+    private static BillingInvoiceStatus ToInvoiceStatus(ProviderPaymentState state) => state switch
+    {
+        ProviderPaymentState.Succeeded => BillingInvoiceStatus.Paid,
+        ProviderPaymentState.Processing => BillingInvoiceStatus.Processing,
+        ProviderPaymentState.Failed => BillingInvoiceStatus.Failed,
+        ProviderPaymentState.Refunded => BillingInvoiceStatus.Refunded,
+        ProviderPaymentState.PartiallyRefunded => BillingInvoiceStatus.PartiallyRefunded,
+        ProviderPaymentState.Disputed => BillingInvoiceStatus.Disputed,
+        _ => throw new ArgumentOutOfRangeException(nameof(state), state, "A payment state with no invoice status.")
+    };
 
     /// <summary>The provider issues an invoice for a payment once it has gone through, refunded or not.</summary>
     private static bool HasInvoice(BillingInvoiceStatus status) =>

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Wbskt.Auth.Host.Authorization;
 using Wbskt.Auth.Host.Services.Billing;
 using Wbskt.Auth.Models;
@@ -55,10 +56,11 @@ public class TenantBillingController(ITenantBillingService billing) : ApiControl
     /// The payments the tenant made, newest first, as invoices. Read live from the payment provider a
     /// page at a time (default 20, at most 100); a page can hold fewer while <c>nextCursor</c> says more
     /// follow, as checkouts never paid are left out. Empty for a tenant that never paid. A provider that
-    /// cannot be reached is a 503 <c>BILLING_PROVIDER_UNAVAILABLE</c>.
+    /// cannot be reached is a 503 <c>BILLING_PROVIDER_UNAVAILABLE</c>. Held to 30 calls a minute per tenant, PDFs included (429).
     /// </summary>
     [HttpGet("invoices")]
     [RequiresTenantPermission(PermissionNames.BillingRead)]
+    [EnableRateLimiting(RateLimitPolicies.BillingProviderReads)]
     public async Task<ActionResult<Page<BillingInvoiceResponse>>> Invoices([FromTenant] int tenantId, [FromQuery] PageRequest page, CancellationToken cancellationToken)
     {
         return MapResult(await billing.GetInvoicesAsync(tenantId, page, cancellationToken));
@@ -70,6 +72,7 @@ public class TenantBillingController(ITenantBillingService billing) : ApiControl
     /// </summary>
     [HttpGet("invoices/{paymentId}/pdf")]
     [RequiresTenantPermission(PermissionNames.BillingRead)]
+    [EnableRateLimiting(RateLimitPolicies.BillingProviderReads)]
     [Produces("application/pdf", "application/problem+json")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
     public async Task<ActionResult> InvoicePdf([FromTenant] int tenantId, string paymentId, CancellationToken cancellationToken)

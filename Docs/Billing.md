@@ -490,7 +490,12 @@ $0.50 per 1,000 a pack costs more per credit than any plan (Maker gives 5,000 a 
   ```
 - **Invoices.** `GET …/billing/invoices` lists the payments of the customer the portal opens
   (`dbo.TenantBillingCustomer_FindBy_TenantId`), newest first, read live from the provider a page at a
-  time: the cursor is the provider's next page number. Nothing is stored here. Checkouts never paid
+  time: the cursor is the provider's next page number and the moment the first page was read, which
+  every later page reads up to, so a payment made meanwhile does not push a row onto the next page.
+  Nothing is stored here; both routes share 30 calls a minute per tenant, so a page left reloading
+  cannot spend the provider's rate limit that checkout and the sync need. A subscription payment
+  carries the period it paid for (Dodo's `service_periods`); a credit pack carries the credits its
+  recorded purchase bought. A status Dodo adds later is left out and logged. Checkouts never paid
   (waiting for a card, or abandoned) are left out, so a page can be shorter than asked while a cursor
   says more follow. Under a customer two tenants share, only payments whose metadata names the tenant
   are shown, which can hide a renewal that carries none. A tenant that never paid gets an empty page,

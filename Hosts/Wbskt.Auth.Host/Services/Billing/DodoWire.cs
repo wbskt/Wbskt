@@ -86,7 +86,13 @@ internal sealed record DodoPaymentListItem(
     [property: JsonPropertyName("subscription_id")] string? SubscriptionId,
     [property: JsonPropertyName("refund_status")] string? RefundStatus,
     [property: JsonPropertyName("dispute_status")] string? DisputeStatus,
-    [property: JsonPropertyName("metadata")] Dictionary<string, JsonElement>? Metadata);
+    [property: JsonPropertyName("metadata")] Dictionary<string, JsonElement>? Metadata,
+    [property: JsonPropertyName("service_periods")] IReadOnlyList<DodoServicePeriod>? ServicePeriods = null);
+
+// The period of a subscription a payment paid for; a payment for several subscriptions has one each.
+internal sealed record DodoServicePeriod(
+    [property: JsonPropertyName("starts_at")] DateTimeOffset? StartsAt,
+    [property: JsonPropertyName("ends_at")] DateTimeOffset? EndsAt);
 
 internal sealed record DodoDispute(
     [property: JsonPropertyName("dispute_id")] string? DisputeId,

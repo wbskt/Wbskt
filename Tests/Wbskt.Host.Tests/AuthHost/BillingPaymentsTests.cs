@@ -1214,40 +1214,56 @@ public sealed class BillingPaymentsTests
 
         Assert.Empty(page.Value.Items);
         Assert.Null(page.Value.NextCursor);
-        _gateway.Verify(g => g.ListCustomerPaymentsAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        _gateway.Verify(g => g.ListCustomerPaymentsAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task Invoices_read_the_tenants_customer_a_provider_page_at_a_time()
+    public async Task Invoices_read_the_tenants_customer_a_provider_page_at_a_time_up_to_when_the_first_page_was_read()
     {
+        DateTimeOffset firstRead = Now.AddMinutes(-5);
         _billing.Setup(b => b.FindCustomerAsync(9, "dodo", It.IsAny<CancellationToken>())).ReturnsAsync(new BillingCustomer("cus_9", false));
-        _gateway.Setup(g => g.ListCustomerPaymentsAsync("cus_9", 2, 5, It.IsAny<CancellationToken>())).ReturnsAsync(new ProviderPaymentPage(
+        _gateway.Setup(g => g.ListCustomerPaymentsAsync("cus_9", firstRead, 2, 5, It.IsAny<CancellationToken>())).ReturnsAsync(new ProviderPaymentPage(
             [
-                new ProviderPaymentSummary("pay_2", Now, 19m, "USD", BillingInvoiceStatus.Paid, "sub_1", null),
-                new ProviderPaymentSummary("pay_1", Now.AddDays(-3), 10m, "USD", BillingInvoiceStatus.Failed, null, null)
+                new ProviderPaymentSummary("pay_3", Now, 19m, "USD", ProviderPaymentState.Succeeded, "sub_1", null, Now, Now.AddMonths(1)),
+                new ProviderPaymentSummary("pay_2", Now.AddDays(-2), 10m, "USD", ProviderPaymentState.Succeeded, null, null),
+                new ProviderPaymentSummary("pay_1", Now.AddDays(-3), 10m, "USD", ProviderPaymentState.Failed, null, null)
             ],
             Full: true));
+        _billing.Setup(b => b.FindCreditPurchaseAsync("dodo", "pay_2", It.IsAny<CancellationToken>())).ReturnsAsync(new TenantCreditPurchase(9, 10_000m, null));
+        _billing.Setup(b => b.FindCreditPurchaseAsync("dodo", "pay_1", It.IsAny<CancellationToken>())).ReturnsAsync(new TenantCreditPurchase(77, 10_000m, null));
 
-        var page = await Billing().GetInvoicesAsync(9, new PageRequest { Cursor = "2", Limit = 5 }, CancellationToken.None);
+        var page = await Billing().GetInvoicesAsync(9, new PageRequest { Cursor = $"2.{firstRead.ToUnixTimeMilliseconds()}", Limit = 5 }, CancellationToken.None);
 
         Assert.Equal(
             [
-                new BillingInvoiceResponse("pay_2", Now, 19m, "USD", BillingInvoiceStatus.Paid, BillingInvoiceKind.Subscription, true),
+                new BillingInvoiceResponse("pay_3", Now, 19m, "USD", BillingInvoiceStatus.Paid, BillingInvoiceKind.Subscription, true, Now, Now.AddMonths(1)),
+                new BillingInvoiceResponse("pay_2", Now.AddDays(-2), 10m, "USD", BillingInvoiceStatus.Paid, BillingInvoiceKind.CreditPack, true, Credits: 10_000m),
                 new BillingInvoiceResponse("pay_1", Now.AddDays(-3), 10m, "USD", BillingInvoiceStatus.Failed, BillingInvoiceKind.CreditPack, false)
             ],
             page.Value.Items);
-        Assert.Equal("3", page.Value.NextCursor);
+        Assert.Equal($"3.{firstRead.ToUnixTimeMilliseconds()}", page.Value.NextCursor);
+    }
+
+    [Fact]
+    public async Task The_first_page_of_invoices_reads_up_to_now()
+    {
+        _billing.Setup(b => b.FindCustomerAsync(9, "dodo", It.IsAny<CancellationToken>())).ReturnsAsync(new BillingCustomer("cus_9", false));
+        _gateway.Setup(g => g.ListCustomerPaymentsAsync("cus_9", Now, 0, 20, It.IsAny<CancellationToken>())).ReturnsAsync(new ProviderPaymentPage([], Full: true));
+
+        var page = await Billing().GetInvoicesAsync(9, new PageRequest(), CancellationToken.None);
+
+        Assert.Equal($"1.{Now.ToUnixTimeMilliseconds()}", page.Value.NextCursor);
     }
 
     [Fact]
     public async Task Invoices_of_a_customer_another_tenant_pays_as_too_are_only_those_naming_this_tenant()
     {
         _billing.Setup(b => b.FindCustomerAsync(9, "dodo", It.IsAny<CancellationToken>())).ReturnsAsync(new BillingCustomer("cus_x", true));
-        _gateway.Setup(g => g.ListCustomerPaymentsAsync("cus_x", 0, 20, It.IsAny<CancellationToken>())).ReturnsAsync(new ProviderPaymentPage(
+        _gateway.Setup(g => g.ListCustomerPaymentsAsync("cus_x", Now, 0, 20, It.IsAny<CancellationToken>())).ReturnsAsync(new ProviderPaymentPage(
             [
-                new ProviderPaymentSummary("pay_mine", Now, 19m, "USD", BillingInvoiceStatus.Paid, "sub_1", TenantRef),
-                new ProviderPaymentSummary("pay_theirs", Now, 19m, "USD", BillingInvoiceStatus.Paid, "sub_2", Guid.NewGuid()),
-                new ProviderPaymentSummary("pay_unnamed", Now, 19m, "USD", BillingInvoiceStatus.Paid, "sub_2", null)
+                new ProviderPaymentSummary("pay_mine", Now, 19m, "USD", ProviderPaymentState.Succeeded, "sub_1", TenantRef),
+                new ProviderPaymentSummary("pay_theirs", Now, 19m, "USD", ProviderPaymentState.Succeeded, "sub_2", Guid.NewGuid()),
+                new ProviderPaymentSummary("pay_unnamed", Now, 19m, "USD", ProviderPaymentState.Succeeded, "sub_2", null)
             ],
             Full: false));
 
@@ -1261,14 +1277,25 @@ public sealed class BillingPaymentsTests
     public async Task Invoices_are_a_503_while_the_provider_cannot_be_reached_and_a_bad_cursor_is_a_400()
     {
         _billing.Setup(b => b.FindCustomerAsync(9, "dodo", It.IsAny<CancellationToken>())).ReturnsAsync(new BillingCustomer("cus_9", false));
-        _gateway.Setup(g => g.ListCustomerPaymentsAsync("cus_9", 0, 20, It.IsAny<CancellationToken>()))
+        _gateway.Setup(g => g.ListCustomerPaymentsAsync("cus_9", Now, 0, 20, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("down", null, HttpStatusCode.BadGateway));
 
         var down = await Billing().GetInvoicesAsync(9, new PageRequest(), CancellationToken.None);
-        var bad = await Billing().GetInvoicesAsync(9, new PageRequest { Cursor = "-1" }, CancellationToken.None);
+        var bad = await Billing().GetInvoicesAsync(9, new PageRequest { Cursor = "2" }, CancellationToken.None);
 
         Assert.Equal((ErrorType.Unavailable, "BILLING_PROVIDER_UNAVAILABLE"), (down.Error.Type, down.Error.Code));
         Assert.Equal("PAGE_CURSOR_INVALID", bad.Error.Code);
+    }
+
+    [Theory]
+    [InlineData("next")]
+    [InlineData("1")]
+    [InlineData("1.2.3")]
+    [InlineData("-1.5")]
+    [InlineData("2147483647.5")]
+    public void An_invoice_cursor_not_handed_out_is_refused(string cursor)
+    {
+        Assert.Equal("PAGE_CURSOR_INVALID", InvoiceCursor.Read(cursor, Now).Error.Code);
     }
 
     [Fact]
@@ -1276,12 +1303,12 @@ public sealed class BillingPaymentsTests
     {
         _billing.Setup(b => b.FindCustomerAsync(9, "dodo", It.IsAny<CancellationToken>())).ReturnsAsync(new BillingCustomer("cus_9", false));
         PaymentSays(new ProviderPayment("pay_1", true, "cus_9", null, "sub_1", [], false, new DateTimeOffset(2026, 10, 2, 8, 0, 0, TimeSpan.Zero)));
-        _gateway.Setup(g => g.FindInvoicePdfAsync("pay_1", It.IsAny<CancellationToken>())).ReturnsAsync([0x25, 0x50, 0x44, 0x46]);
+        _gateway.Setup(g => g.FindInvoicePdfAsync("pay_1", It.IsAny<CancellationToken>())).ReturnsAsync("%PDF-1.7"u8.ToArray());
 
         var pdf = await Billing().GetInvoicePdfAsync(9, "pay_1", CancellationToken.None);
 
         Assert.Equal("wbskt-invoice-2026-10-02-pay_1.pdf", pdf.Value.FileName);
-        Assert.Equal([0x25, 0x50, 0x44, 0x46], pdf.Value.Content);
+        Assert.Equal("%PDF-1.7"u8.ToArray(), pdf.Value.Content);
     }
 
     [Theory]
@@ -1316,13 +1343,15 @@ public sealed class BillingPaymentsTests
     }
 
     [Fact]
-    public async Task Dodo_lists_a_customers_payments_newest_first_without_unpaid_checkouts()
+    public async Task Dodo_lists_a_customers_payments_newest_first_up_to_a_moment_without_unpaid_checkouts()
     {
         var handler = new StubHandler(_ => Json($$$"""
             {"items":[
-              {"payment_id":"pay_old","status":"succeeded","total_amount":1900,"currency":"USD","created_at":"2026-10-01T00:00:00Z","subscription_id":"sub_1","refund_status":"partial"},
+              {"payment_id":"pay_old","status":"succeeded","total_amount":1900,"currency":"USD","created_at":"2026-10-01T00:00:00Z","subscription_id":"sub_1","refund_status":"partial",
+               "service_periods":[{"subscription_id":"sub_1","starts_at":"2026-10-01T00:00:00Z","ends_at":"2026-11-01T00:00:00Z","proration_factor":1}]},
               {"payment_id":"pay_new","status":"succeeded","total_amount":4900,"currency":"USD","created_at":"2026-11-01T00:00:00Z","subscription_id":"","metadata":{"tenant_ref":"{{{TenantRef}}}"}},
               {"payment_id":"pay_open","status":"requires_payment_method","total_amount":1900,"currency":"USD","created_at":"2026-11-02T00:00:00Z"},
+              {"payment_id":"pay_future","status":"some_new_status","total_amount":1900,"currency":"USD","created_at":"2026-11-02T00:00:00Z"},
               {"payment_id":"pay_fail","status":"failed","total_amount":1900,"currency":"USD","created_at":"2026-10-15T00:00:00Z"},
               {"payment_id":"pay_cb","status":"succeeded","total_amount":1900,"currency":"USD","created_at":"2026-09-01T00:00:00Z","dispute_status":"dispute_opened"},
               {"payment_id":"pay_lost","status":"succeeded","total_amount":1900,"currency":"USD","created_at":"2026-08-01T00:00:00Z","dispute_status":"dispute_lost","refund_status":"partial"}
@@ -1330,18 +1359,19 @@ public sealed class BillingPaymentsTests
             """));
         var gateway = Dodo(handler);
 
-        ProviderPaymentPage page = await gateway.ListCustomerPaymentsAsync("cus 1", 3, 6, CancellationToken.None);
+        ProviderPaymentPage page = await gateway.ListCustomerPaymentsAsync("cus 1", Now, 3, 7, CancellationToken.None);
 
         Assert.Equal("/payments", handler.Requests[0].RequestUri!.AbsolutePath);
-        Assert.Equal("?customer_id=cus%201&page_size=6&page_number=3", handler.Requests[0].RequestUri!.Query);
+        Assert.Equal("?customer_id=cus%201&created_at_lte=2026-11-09T12%3A00%3A00.000Z&page_size=7&page_number=3", handler.Requests[0].RequestUri!.Query);
         Assert.True(page.Full);
         Assert.Equal(
             [
-                new ProviderPaymentSummary("pay_new", new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), 49m, "USD", BillingInvoiceStatus.Paid, null, TenantRef),
-                new ProviderPaymentSummary("pay_fail", new DateTimeOffset(2026, 10, 15, 0, 0, 0, TimeSpan.Zero), 19m, "USD", BillingInvoiceStatus.Failed, null, null),
-                new ProviderPaymentSummary("pay_old", new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero), 19m, "USD", BillingInvoiceStatus.PartiallyRefunded, "sub_1", null),
-                new ProviderPaymentSummary("pay_cb", new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero), 19m, "USD", BillingInvoiceStatus.Disputed, null, null),
-                new ProviderPaymentSummary("pay_lost", new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero), 19m, "USD", BillingInvoiceStatus.Refunded, null, null)
+                new ProviderPaymentSummary("pay_new", new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), 49m, "USD", ProviderPaymentState.Succeeded, null, TenantRef),
+                new ProviderPaymentSummary("pay_fail", new DateTimeOffset(2026, 10, 15, 0, 0, 0, TimeSpan.Zero), 19m, "USD", ProviderPaymentState.Failed, null, null),
+                new ProviderPaymentSummary("pay_old", new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero), 19m, "USD", ProviderPaymentState.PartiallyRefunded, "sub_1", null,
+                    new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero)),
+                new ProviderPaymentSummary("pay_cb", new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero), 19m, "USD", ProviderPaymentState.Disputed, null, null),
+                new ProviderPaymentSummary("pay_lost", new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero), 19m, "USD", ProviderPaymentState.Refunded, null, null)
             ],
             page.Payments);
     }
@@ -1349,13 +1379,26 @@ public sealed class BillingPaymentsTests
     [Fact]
     public async Task Dodo_serves_a_payments_invoice_pdf_and_none_for_a_payment_without_one()
     {
+        byte[] pdf = "%PDF-1.7\n"u8.ToArray();
         var handler = new StubHandler(request => request.RequestUri!.AbsolutePath == "/invoices/payments/pay_1"
-            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0x25, 0x50, 0x44, 0x46]) }
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(pdf) }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
         var gateway = Dodo(handler);
 
-        Assert.Equal([0x25, 0x50, 0x44, 0x46], await gateway.FindInvoicePdfAsync("pay_1", CancellationToken.None));
+        Assert.Equal(pdf, await gateway.FindInvoicePdfAsync("pay_1", CancellationToken.None));
         Assert.Null(await gateway.FindInvoicePdfAsync("pay_2", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task An_invoice_that_is_not_a_pdf_or_is_too_large_is_a_provider_failure()
+    {
+        var handler = new StubHandler(request => request.RequestUri!.AbsolutePath == "/invoices/payments/pay_json"
+            ? Json("""{"message":"generating"}""")
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[11 * 1024 * 1024]) });
+        var gateway = Dodo(handler);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => gateway.FindInvoicePdfAsync("pay_json", CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => gateway.FindInvoicePdfAsync("pay_big", CancellationToken.None));
     }
 
     // ----- Dodo's JSON -------------------------------------------------------------------------------
