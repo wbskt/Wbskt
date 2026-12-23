@@ -341,11 +341,6 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "work": {
-  "1130": {
-   "state": "progress",
-   "why": "Plan & usage showed only the top-ups' total, so someone with two packs couldn't see what was left of each. GET /workspaces/{ref}/usage/top-ups lists each grant with credits left, expiry and status (PR #1132, open); the console's TOP-UPS panel reads it (Console#275).",
-   "prs": [1132]
-  },
   "1125": {
    "state": "progress",
    "why": "Checkout, the billing portal and billing emails sent people to the console's root, so the page that waits for a new plan never showed. ReturnUrl now points at /billing (PR #1126, open). Payments themselves stay off on dev until the DODO_* keys and the webhook are set on the VM; the console now says so instead of 'Try again' (Console#267). The same PR pins Microsoft.Bcl.Cryptography past a new high advisory that failed every image scan (#1127), and stops Dodo's checkout-session, customer and abandoned-checkout events raising the set-aside alert on every checkout (#1128).",
@@ -656,7 +651,7 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "issues": [
-  {"n":1130,"t":"Billing: list an account's credit top-ups with what is left of each","s":"o","m":"M2","p":null,"a":["management"],"pr":"P2","sz":"S"},
+  {"n":1130,"t":"Billing: list an account's credit top-ups with what is left of each","s":"c","m":"M2","p":null,"a":["management"],"pr":"P2","sz":"S","x":"2026-12-23"},
   {"n":1129,"t":"Billing: list a tenant's Dodo invoices and serve each one's PDF","s":"c","m":"M2","p":null,"a":["auth"],"pr":"P2","sz":"S","x":"2026-12-23"},
   {"n":1128,"t":"Every Dodo checkout raises the set-aside alert with informational webhooks","s":"o","m":"M2","p":167,"a":["auth"],"pr":"P2","sz":"S"},
   {"n":1127,"t":"Pin Microsoft.Bcl.Cryptography past GHSA-jhxf-6qff-p2jg","s":"o","m":"M2","p":null,"a":["ops"],"pr":"P1","sz":"S"},
