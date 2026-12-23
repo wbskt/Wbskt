@@ -720,6 +720,62 @@
         ],
         "type": "object"
       },
+      "CreditTopUpKind": {
+        "enum": [
+          "Bought",
+          "Given"
+        ]
+      },
+      "CreditTopUpResponse": {
+        "properties": {
+          "credits": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time"
+          },
+          "grantedAt": {
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CreditTopUpKind"
+          },
+          "remaining": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/CreditTopUpStatus"
+          }
+        },
+        "required": [
+          "kind",
+          "credits",
+          "remaining",
+          "grantedAt",
+          "expiresAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "CreditTopUpStatus": {
+        "enum": [
+          "Active",
+          "UsedUp",
+          "Expired",
+          "OnHold",
+          "Refunded"
+        ]
+      },
       "CreditUsageAmount": {
         "properties": {
           "limit": {
@@ -1755,6 +1811,35 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/ClientTagCountResponse"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalCount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "PageOfCreditTopUpResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CreditTopUpResponse"
             },
             "type": "array"
           },
@@ -7852,6 +7937,65 @@
               "text/plain": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkspaceUsageResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "WorkspaceUsage"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceRef}/usage/top-ups": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspaceRef",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfCreditTopUpResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfCreditTopUpResponse"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfCreditTopUpResponse"
                 }
               }
             },

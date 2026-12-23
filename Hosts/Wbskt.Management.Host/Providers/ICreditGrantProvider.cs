@@ -8,6 +8,12 @@ public interface ICreditGrantProvider
     /// <summary>The grants made for <paramref name="sources"/>; a source with none is left out.</summary>
     Task<IReadOnlyCollection<CreditGrantState>> GetBySourcesAsync(IReadOnlyCollection<CreditGrantSource> sources, CancellationToken ct);
 
+    /// <summary>
+    /// The tenant's grants, newest first, at most <paramref name="take"/>: those before
+    /// <paramref name="beforeId"/>, or from the newest when it is null.
+    /// </summary>
+    Task<IReadOnlyCollection<CreditGrant>> GetByTenantAsync(int tenantId, int? beforeId, int take, CancellationToken ct);
+
     /// <summary>Records the grant once per source and reference; false when it was already recorded.</summary>
     Task<bool> InsertAsync(int tenantId, decimal credits, DateTime grantedAtUtc, DateTime expiresAtUtc, string source, string sourceRef, CancellationToken ct);
 

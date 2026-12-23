@@ -47,6 +47,7 @@ public sealed class ManagementEndpointPermissionTests
         ["EventLogsController.GetCsv"] = PermissionNames.LogsRead,
         ["WorkspaceCreditCapController.Put"] = PermissionNames.BillingManage,
         ["WorkspaceUsageController.Get"] = PermissionNames.BillingRead,
+        ["WorkspaceUsageController.ListTopUps"] = PermissionNames.BillingRead,
         ["IntegrationsController.GetAll"] = PermissionNames.IntegrationsRead,
         ["IntegrationsController.Get"] = PermissionNames.IntegrationsRead,
         ["IntegrationsController.GetUsage"] = PermissionNames.IntegrationsRead,
