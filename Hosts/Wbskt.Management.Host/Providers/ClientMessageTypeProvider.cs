@@ -14,18 +14,19 @@ internal sealed class ClientMessageTypeProvider : BaseSqlProvider, IClientMessag
         table.Columns.Add("ClientId", typeof(int));
         table.Columns.Add("Type", typeof(string));
         table.Columns.Add("MessageCount", typeof(int));
+        table.Columns.Add("FirstSeenAt", typeof(DateTime));
         table.Columns.Add("LastSeenAt", typeof(DateTime));
         table.Columns.Add("SamplePayload", typeof(string));
         foreach (var tally in tallies)
         {
-            table.Rows.Add(tally.ClientId, tally.Type, tally.Count, tally.LastSeenAt, (object?)tally.SamplePayload ?? DBNull.Value);
+            table.Rows.Add(tally.ClientId, tally.Type, tally.Count, tally.FirstSeenAt, tally.LastSeenAt, (object?)tally.SamplePayload ?? DBNull.Value);
         }
 
         await ExecuteNonQueryAsync("dbo.ClientMessageTypes_Record", p =>
         {
-            var parameter = p.AddWithValue("@Rows", table);
+            var parameter = p.AddWithValue("@Tallies", table);
             parameter.SqlDbType = SqlDbType.Structured;
-            parameter.TypeName = "dbo.ClientMessageTypeTableType";
+            parameter.TypeName = "dbo.ClientMessageTypeTallyTableType";
             p.AddWithValue("@MaxPerClient", maxPerClient);
         }, cancellationToken);
     }
