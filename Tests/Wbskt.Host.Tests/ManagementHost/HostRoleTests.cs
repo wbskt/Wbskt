@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using Wbskt.Management.Host.Extensions;
 using Wbskt.Management.Host.Services;
 using Wbskt.Management.Host.Controllers;
+using Wbskt.Management.Host.Handlers;
+using Wbskt.Management.Host.Handlers.Events;
 using Wbskt.Management.Host.Hosting;
 
 namespace Wbskt.Host.Tests.ManagementHost;
@@ -67,6 +69,27 @@ public sealed class HostRoleTests
 
         services.Any(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(EventLogRetentionService))
             .Should().Be(runs);
+    }
+
+    /// <summary>
+    /// #1141: a client-auth instance publishes but consumes nothing, so it never competes with a full
+    /// instance for a shared queue (#1138 lost message counts that way).
+    /// </summary>
+    [Fact]
+    public void Only_a_full_instance_consumes_from_the_bus()
+    {
+        ConsumerTypes(HostRole.ClientAuth).Should().BeEmpty();
+        ConsumerTypes(HostRole.All).Should().Contain([typeof(ClientMessageTypeRecorder), typeof(ClientPresenceHandler), typeof(EventLoggerHandler)]);
+    }
+
+    private static IReadOnlyCollection<Type> ConsumerTypes(HostRole role)
+    {
+        var services = new ServiceCollection();
+        services.AddManagementEventBus(Config(null), role);
+        return services
+            .Select(d => d.ServiceType)
+            .Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(MassTransit.IConsumer<>)))
+            .ToList();
     }
 
     /// <summary>
