@@ -21,8 +21,8 @@ public record TenantResponse(Guid RefId, string Name);
 /// <param name="RefId">The tenant's reference, which every other tenant route takes.</param>
 /// <param name="Name">The tenant's name.</param>
 /// <param name="Plan">The tenant's plan.</param>
-/// <param name="Roles">The names of the roles the caller holds tenant-wide, directly or through a group; empty when they hold only workspace roles.</param>
-/// <param name="Permissions">The permissions the caller holds tenant-wide, the set the tenant's own routes check.</param>
+/// <param name="Roles">The names of the roles the caller holds tenant-wide, directly or through a group, sorted by name; empty when they hold only workspace roles.</param>
+/// <param name="Permissions">The permissions the caller holds tenant-wide, the set the tenant's own routes check, sorted.</param>
 public record TenantMembershipResponse(Guid RefId, string Name, PlanCode Plan, IReadOnlyCollection<string> Roles, IReadOnlyCollection<string> Permissions);
 
 public record CreateRoleRequest(

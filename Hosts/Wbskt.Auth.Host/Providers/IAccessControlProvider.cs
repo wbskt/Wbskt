@@ -50,13 +50,14 @@ internal interface IAccessControlProvider
     Task AssignGroupRoleAsync(int groupId, int roleId, int tenantId, int? workspaceId, CancellationToken cancellationToken = default);
     Task RemoveGroupRoleAsync(int groupId, int roleId, int tenantId, int? workspaceId, CancellationToken cancellationToken = default);
 
-    // Assignment read-back. Without these an administrator can write the permission graph but never
-    // inspect it, which makes an unexpected allow or deny impossible to diagnose through the API.
     /// <summary>
     /// The roles and permissions <paramref name="userId"/> holds tenant-wide in every tenant they are an
     /// unsuspended member of, one row each, for the tenants list.
     /// </summary>
     Task<IReadOnlyCollection<TenantAccessGrant>> GetTenantAccessForUserAsync(int userId, CancellationToken cancellationToken = default);
+
+    // Assignment read-back. Without these an administrator can write the permission graph but never
+    // inspect it, which makes an unexpected allow or deny impossible to diagnose through the API.
     Task<IReadOnlyCollection<RoleAssignmentResponse>> GetUserRolesAsync(int userId, int tenantId, CancellationToken cancellationToken = default);
     Task<IReadOnlyCollection<UserPermissionAssignmentResponse>> GetUserPermissionsAsync(int userId, int tenantId, CancellationToken cancellationToken = default);
     Task<IReadOnlyCollection<GroupMembershipResponse>> GetUserGroupsAsync(int userId, int tenantId, CancellationToken cancellationToken = default);
