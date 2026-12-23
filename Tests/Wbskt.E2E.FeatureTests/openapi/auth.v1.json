@@ -128,6 +128,15 @@
           "createdAt": {
             "format": "date-time"
           },
+          "credits": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
           "currency": {
             "type": "string"
           },
@@ -140,6 +149,8 @@
           "paymentId": {
             "type": "string"
           },
+          "periodEnd": {},
+          "periodStart": {},
           "status": {
             "$ref": "#/components/schemas/BillingInvoiceStatus"
           }
