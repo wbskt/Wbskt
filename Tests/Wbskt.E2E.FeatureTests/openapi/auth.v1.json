@@ -1356,6 +1356,40 @@
         ],
         "type": "object"
       },
+      "TenantMembershipResponse": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanCode"
+          },
+          "refId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "refId",
+          "name",
+          "plan",
+          "roles",
+          "permissions"
+        ],
+        "type": "object"
+      },
       "TenantResponse": {
         "properties": {
           "name": {
@@ -2476,7 +2510,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/TenantResponse"
+                    "$ref": "#/components/schemas/TenantMembershipResponse"
                   },
                   "type": "array"
                 }
@@ -2484,7 +2518,7 @@
               "text/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/TenantResponse"
+                    "$ref": "#/components/schemas/TenantMembershipResponse"
                   },
                   "type": "array"
                 }
@@ -2492,7 +2526,7 @@
               "text/plain": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/TenantResponse"
+                    "$ref": "#/components/schemas/TenantMembershipResponse"
                   },
                   "type": "array"
                 }

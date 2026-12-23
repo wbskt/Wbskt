@@ -56,16 +56,25 @@ internal sealed class TenantService : ITenantService
         _announcer = announcer;
     }
 
-    public async Task<Result<IReadOnlyCollection<TenantResponse>>> GetTenantsForUserAsync(int callerId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyCollection<TenantMembershipResponse>>> GetTenantsForUserAsync(int callerId, CancellationToken cancellationToken = default)
     {
         return await GuardAsync("GetTenantsForUser", async () =>
         {
             var tenants = await _tenants.GetTenantsForUserAsync(callerId, cancellationToken);
-            return (IReadOnlyCollection<TenantResponse>)tenants
-                .Select(t => new TenantResponse(t.RefId, t.Name))
+            var access = (await _accessControl.GetTenantAccessForUserAsync(callerId, cancellationToken)).ToLookup(a => a.TenantId);
+            return (IReadOnlyCollection<TenantMembershipResponse>)tenants
+                .Select(t => new TenantMembershipResponse(
+                    t.RefId,
+                    t.Name,
+                    t.Plan,
+                    Names(access[t.Id], TenantAccessKind.Role),
+                    Names(access[t.Id], TenantAccessKind.Permission)))
                 .ToList();
         });
     }
+
+    private static string[] Names(IEnumerable<TenantAccessGrant> grants, TenantAccessKind kind) =>
+        grants.Where(g => g.Kind == kind).Select(g => g.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 
     // ----- Tenant lifecycle --------------------------------------------------------------------
 

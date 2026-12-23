@@ -238,8 +238,8 @@ public sealed class WbsktAuthClient : WbsktApiClient
     // ── Tenants ───────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>The tenants the bearer belongs to. <c>GET /api/tenants</c>.</summary>
-    public Task<IReadOnlyList<TenantResponse>> GetTenantsAsync(CancellationToken cancellationToken = default) =>
-        ReceiveAsync<IReadOnlyList<TenantResponse>>(GetTenantsRawAsync(cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<TenantMembershipResponse>> GetTenantsAsync(CancellationToken cancellationToken = default) =>
+        ReceiveAsync<IReadOnlyList<TenantMembershipResponse>>(GetTenantsRawAsync(cancellationToken), cancellationToken);
 
     /// <summary><see cref="GetTenantsAsync"/>, returning the response untouched for a caller that asserts on its status or error.</summary>
     public Task<HttpResponseMessage> GetTenantsRawAsync(CancellationToken cancellationToken = default) =>

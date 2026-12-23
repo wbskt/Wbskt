@@ -26,11 +26,12 @@ public class ManagementController(ITenantService tenantService, IAccessControlSe
     private const int DefaultPageSize = 100;
 
     /// <summary>
-    /// Retrieves the tenants the current user belongs to. This is the entry point for every other
+    /// Retrieves the tenants the current user belongs to, each with its plan and the roles and
+    /// permissions the caller holds there tenant-wide. This is the entry point for every other
     /// endpoint here, since they are all addressed by tenant reference.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyCollection<TenantResponse>>> GetTenants(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyCollection<TenantMembershipResponse>>> GetTenants(CancellationToken cancellationToken)
     {
         var caller = CurrentUserId();
         return caller.IsFailure ? MapError(caller.Error) : MapResult(await tenantService.GetTenantsForUserAsync(caller.Value, cancellationToken));
