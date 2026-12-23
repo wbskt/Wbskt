@@ -341,11 +341,6 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "work": {
-  "1134": {
-   "state": "progress",
-   "why": "The console's new Workspaces page groups workspaces by account and shows each account's plan, your role and a menu of what you may do there. The tenants list now carries the plan, your tenant-wide roles and permissions (PR #1135), so the page needs no call per account. The console side is Amal's.",
-   "prs": [1135]
-  },
   "998": {
    "state": "progress",
    "why": "All eight items are in PR #1073, waiting for a go-ahead because it changes how prod deploys: docs-only pushes deploy nothing, one E2E stack action, nightly issues that close themselves, the admin host watched, .env read rather than run, the admin reader login exercised on every PR, and an alert when alerts cannot be delivered. The admin's exporter is Wbskt.Admin#21.",
@@ -651,7 +646,7 @@ footer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line)
   }
  ],
  "issues": [
-  {"n":1134,"t":"Return plan, your roles and permissions on the tenants list","s":"o","m":"M2","p":null,"a":["auth"],"pr":"P2","sz":"S"},
+  {"n":1134,"t":"Return plan, your roles and permissions on the tenants list","s":"c","m":"M2","p":null,"a":["auth"],"pr":"P2","sz":"S","x":"2026-12-23"},
   {"n":1130,"t":"Billing: list an account's credit top-ups with what is left of each","s":"c","m":"M2","p":null,"a":["management"],"pr":"P2","sz":"S","x":"2026-12-23"},
   {"n":1129,"t":"Billing: list a tenant's Dodo invoices and serve each one's PDF","s":"c","m":"M2","p":null,"a":["auth"],"pr":"P2","sz":"S","x":"2026-12-23"},
   {"n":1128,"t":"Every Dodo checkout raises the set-aside alert with informational webhooks","s":"c","m":"M2","p":167,"a":["auth"],"pr":"P2","sz":"S","x":"2026-12-22"},
