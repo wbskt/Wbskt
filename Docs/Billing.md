@@ -397,7 +397,7 @@ of the two.
 
 ## Usage
 
-Two reads show a plan against what has been used, both behind `billing.read` (every member's default):
+Three reads show a plan against what has been used, all behind `billing.read` (every member's default):
 
 - **The tenant's seats** on the auth host, `GET /api/v1/tenants/{tenantRef}/usage`: the plan, its limits
   and how many workspaces and members the tenant has, counted as `dbo.Workspace_Create` and the
@@ -414,6 +414,11 @@ Two reads show a plan against what has been used, both behind `billing.read` (ev
   `topUpExpiresAt` and `topUpExpiring` say when the soonest-expiring credits bought run out and how many,
   and the workspace's `creditsReserved` is what its runs going still hold of their budgets, which
   `dbo.Run_Start` counts against the workspace's cap with what it has spent.
+- **Each top-up** on the management host, `GET /api/v1/workspaces/{workspaceRef}/usage/top-ups`: the
+  tenant's grants newest first (`dbo.TenantCreditGrants_GetByTenant`), each with what is left of it
+  (`Credits − Drawn`), when it runs out, and a status that says why it can't be spent when it can't:
+  refunded (`RevokedAt`), on hold over a chargeback (`HeldAt`), used up, or expired. The `remaining` of the
+  active ones is `topUp` above, as `dbo.TenantCreditGrantBalance` counts it.
 
 A refusal at a plan's limit (`PLAN_CLIENT_LIMIT_REACHED`, `PLAN_WORKSPACE_LIMIT_REACHED`,
 `PLAN_MEMBER_LIMIT_REACHED`) carries the numbers behind it as Problem Details extensions: `plan`, `limit`

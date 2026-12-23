@@ -26,6 +26,24 @@ internal sealed class CreditGrantProvider : BaseSqlProvider, ICreditGrantProvide
             ct);
     }
 
+    public Task<IReadOnlyCollection<CreditGrant>> GetByTenantAsync(int tenantId, int? beforeId, int take, CancellationToken ct)
+    {
+        return ExecuteCollectionAsync("dbo.TenantCreditGrants_GetByTenant", p =>
+        {
+            p.AddWithValue("@TenantId", tenantId);
+            p.Add("@BeforeId", SqlDbType.Int).Value = (object?)beforeId ?? DBNull.Value;
+            p.AddWithValue("@Take", take);
+        }, r => new CreditGrant(
+            r.GetInt32(r.GetOrdinal("Id")),
+            r.GetString(r.GetOrdinal("Source")),
+            r.GetDecimal(r.GetOrdinal("Credits")),
+            r.GetDecimal(r.GetOrdinal("Drawn")),
+            r.GetUtcDateTime("GrantedAt"),
+            r.GetUtcDateTime("ExpiresAt"),
+            r.GetNullableUtcDateTime("RevokedAt"),
+            r.GetNullableUtcDateTime("HeldAt")), ct);
+    }
+
     public async Task<bool> InsertAsync(int tenantId, decimal credits, DateTime grantedAtUtc, DateTime expiresAtUtc, string source, string sourceRef, CancellationToken ct)
     {
         return await ExecuteScalarAsync<int>("dbo.TenantCreditGrant_Insert", p =>

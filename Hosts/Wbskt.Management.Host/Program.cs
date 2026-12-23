@@ -126,6 +126,7 @@ public static class Program
         builder.Services.AddScoped<IAdminWorkspaceService, AdminWorkspaceService>();
         builder.Services.AddScoped<IWorkspaceUsageProvider, WorkspaceUsageProvider>();
         builder.Services.AddScoped<IWorkspaceUsageService, WorkspaceUsageService>();
+        builder.Services.AddScoped<ICreditTopUpService, CreditTopUpService>();
         builder.Services.AddScoped<IWorkspaceMessageHistoryService, WorkspaceMessageHistoryService>();
         builder.Services.AddScoped<IWorkspaceCountsProvider, WorkspaceCountsProvider>();
         builder.Services.AddScoped<IWorkspaceCountsService, WorkspaceCountsService>();

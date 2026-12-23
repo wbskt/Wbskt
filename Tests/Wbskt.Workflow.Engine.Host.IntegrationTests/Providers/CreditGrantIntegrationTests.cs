@@ -562,6 +562,32 @@ public sealed class CreditGrantIntegrationTests(SqlEdgeFixture fixture)
             Task.FromResult(new Wbskt.Models.Page<Wbskt.Auth.Models.CreditPurchaseResponse> { Items = [Purchase], NextCursor = null });
     }
 
+    [SkippableFact]
+    public async Task A_tenants_grants_are_listed_newest_first_a_page_at_a_time_with_what_was_drawn_and_why_not()
+    {
+        Skip.IfNot(fixture.IsAvailable, SkipReason);
+
+        int tenantId = NewId();
+        ICreditGrantProvider grants = Grants();
+        DateTime at = new(2026, 10, 2, 0, 0, 0, DateTimeKind.Utc);
+        string first = $"pay_{Guid.NewGuid():N}";
+        string second = $"pay_{Guid.NewGuid():N}";
+        string third = $"pay_{Guid.NewGuid():N}";
+        await grants.InsertAsync(tenantId, 10m, at, at.AddMonths(3), "test", first, CancellationToken.None);
+        await grants.InsertAsync(tenantId, 20m, at.AddDays(1), at.AddMonths(4), "test", second, CancellationToken.None);
+        await grants.InsertAsync(tenantId, 30m, at.AddDays(2), at.AddMonths(5), "test", third, CancellationToken.None);
+        await grants.InsertAsync(NewId(), 40m, at, at.AddMonths(3), "test", $"pay_{Guid.NewGuid():N}", CancellationToken.None);
+        await grants.RevokeAsync("test", second, at.AddDays(5), CancellationToken.None);
+        await grants.SetHoldAsync("test", third, held: true, revision: 1, at.AddDays(6), CancellationToken.None);
+
+        IReadOnlyCollection<Wbskt.Management.Host.Models.CreditGrant> page = await grants.GetByTenantAsync(tenantId, null, 2, CancellationToken.None);
+        IReadOnlyCollection<Wbskt.Management.Host.Models.CreditGrant> rest = await grants.GetByTenantAsync(tenantId, page.Last().Id, 2, CancellationToken.None);
+
+        page.Select(g => (g.Credits, g.Drawn, g.RevokedAt is null, g.HeldAt is null)).Should().Equal((30m, 0m, true, false), (20m, 0m, false, true));
+        rest.Select(g => (g.Credits, g.GrantedAt, g.ExpiresAt)).Should().Equal((10m, at, at.AddMonths(3)));
+        rest.Single().GrantedAt.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
     private ICreditGrantProvider Grants() =>
         new CreditGrantProvider(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = fixture.ConnectionString })

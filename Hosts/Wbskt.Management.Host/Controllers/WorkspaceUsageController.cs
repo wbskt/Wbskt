@@ -4,6 +4,7 @@ using Wbskt.Infrastructure;
 using Wbskt.Infrastructure.Authorization;
 using Wbskt.Management.Host.Services.Billing;
 using Wbskt.Management.Models;
+using Wbskt.Models;
 using Wbskt.Primitives.Constants;
 
 namespace Wbskt.Management.Host.Controllers;
@@ -16,10 +17,12 @@ namespace Wbskt.Management.Host.Controllers;
 public sealed class WorkspaceUsageController : ApiControllerBase
 {
     private readonly IWorkspaceUsageService _usage;
+    private readonly ICreditTopUpService _topUps;
 
-    public WorkspaceUsageController(IWorkspaceUsageService usage)
+    public WorkspaceUsageController(IWorkspaceUsageService usage, ICreditTopUpService topUps)
     {
         _usage = usage;
+        _topUps = topUps;
     }
 
     /// <summary>
@@ -31,5 +34,16 @@ public sealed class WorkspaceUsageController : ApiControllerBase
     public async Task<ActionResult<WorkspaceUsageResponse>> Get([FromWorkspace] int workspaceId, [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, CancellationToken ct)
     {
         return MapResult(await _usage.GetAsync(workspaceId, from, to, ct));
+    }
+
+    /// <summary>
+    /// The account's top-ups, newest first: each credit pack bought or credits Wbskt gave, with what is
+    /// left of it, when it runs out, and whether it can be spent now.
+    /// </summary>
+    /// <param name="workspaceId">The workspace named by the route's workspace reference, once the caller's permission there is checked.</param>
+    [HttpGet("top-ups")]
+    public async Task<ActionResult<Page<CreditTopUpResponse>>> ListTopUps([FromWorkspace] int workspaceId, [FromQuery] PageRequest page, CancellationToken ct)
+    {
+        return MapResult(await _topUps.ListAsync(workspaceId, page, ct));
     }
 }
