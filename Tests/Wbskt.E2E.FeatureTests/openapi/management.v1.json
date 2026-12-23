@@ -753,6 +753,14 @@
               "string"
             ]
           },
+          "spent": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/CreditTopUpStatus"
           }
@@ -761,6 +769,7 @@
           "kind",
           "credits",
           "remaining",
+          "spent",
           "grantedAt",
           "expiresAt",
           "status"

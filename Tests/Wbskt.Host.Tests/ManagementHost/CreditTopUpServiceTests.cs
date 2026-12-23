@@ -26,8 +26,8 @@ public sealed class CreditTopUpServiceTests
 
         Assert.Equal(
             [
-                new CreditTopUpResponse(CreditTopUpKind.Bought, 10_000m, 7_400m, new DateTimeOffset(Bought), new DateTimeOffset(Now.AddDays(10)), CreditTopUpStatus.Active),
-                new CreditTopUpResponse(CreditTopUpKind.Given, 500m, 500m, new DateTimeOffset(Bought), new DateTimeOffset(Now.AddDays(40)), CreditTopUpStatus.Active)
+                new CreditTopUpResponse(CreditTopUpKind.Bought, 10_000m, 7_400m, 2_600m, new DateTimeOffset(Bought), new DateTimeOffset(Now.AddDays(10)), CreditTopUpStatus.Active),
+                new CreditTopUpResponse(CreditTopUpKind.Given, 500m, 500m, 0m, new DateTimeOffset(Bought), new DateTimeOffset(Now.AddDays(40)), CreditTopUpStatus.Active)
             ],
             result.Value.Items);
         Assert.Null(result.Value.NextCursor);
@@ -56,7 +56,7 @@ public sealed class CreditTopUpServiceTests
         Result<Page<CreditTopUpResponse>> result = await Service().ListAsync(7, new PageRequest(), CancellationToken.None);
 
         CreditTopUpResponse topUp = Assert.Single(result.Value.Items);
-        Assert.Equal((status, (decimal)remaining), (topUp.Status, topUp.Remaining));
+        Assert.Equal((status, (decimal)remaining, (decimal)drawn), (topUp.Status, topUp.Remaining, topUp.Spent));
     }
 
     [Fact]
