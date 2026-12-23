@@ -39,7 +39,7 @@ public sealed class ClientMessageTypeRecorder : IConsumer<Batch<ClientMessageRec
             {
                 var latest = g.MaxBy(m => m.CreatedAtUtc)!;
                 var sample = g.OrderByDescending(m => m.CreatedAtUtc).FirstOrDefault(m => m.Payload.Length <= MaxSamplePayloadChars)?.Payload;
-                return new ClientMessageTypeTally(g.Key.ClientId, latest.Type, g.Count(), latest.CreatedAtUtc, sample);
+                return new ClientMessageTypeTally(g.Key.ClientId, latest.Type, g.Count(), g.Min(m => m.CreatedAtUtc), latest.CreatedAtUtc, sample);
             })
             .ToList();
     }

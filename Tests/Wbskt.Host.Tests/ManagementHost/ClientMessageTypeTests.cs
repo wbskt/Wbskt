@@ -18,7 +18,7 @@ public sealed class ClientMessageTypeTests
         new(ClientRefId, clientId, 7, type, payload) { CreatedAtUtc = At.AddSeconds(secondsLater) };
 
     [Fact]
-    public void A_batch_is_summed_per_client_and_type_ignoring_case_with_the_latest_payload()
+    public void A_batch_is_summed_per_client_and_type_ignoring_case_with_the_earliest_and_latest_times_and_the_latest_payload()
     {
         var tallies = ClientMessageTypeRecorder.Tally(
         [
@@ -30,9 +30,9 @@ public sealed class ClientMessageTypeTests
 
         tallies.Should().BeEquivalentTo(
         [
-            new ClientMessageTypeTally(1, "Reading", 2, At.AddSeconds(2), """{"c":21}"""),
-            new ClientMessageTypeTally(1, "boot", 1, At.AddSeconds(1), "{}"),
-            new ClientMessageTypeTally(2, "reading", 1, At.AddSeconds(3), """{"c":5}""")
+            new ClientMessageTypeTally(1, "Reading", 2, At, At.AddSeconds(2), """{"c":21}"""),
+            new ClientMessageTypeTally(1, "boot", 1, At.AddSeconds(1), At.AddSeconds(1), "{}"),
+            new ClientMessageTypeTally(2, "reading", 1, At.AddSeconds(3), At.AddSeconds(3), """{"c":5}""")
         ]);
     }
 
